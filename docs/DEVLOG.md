@@ -21,3 +21,8 @@ Chrome 159／Linux、ANGLE SwiftShader 軟體渲染、裝置比例 1。每組跳
 | 100 | 低 | 3.0–6.8 | 561 |
 
 同一 Web 檔案在桌面與手機尺寸均以普通 HTTP 載入成功。橫直轉向提示通過檢查。上述數據限 SwiftShader 測試環境，尚無 iPhone 真機數據可判斷 30 FPS 目標。
+
+### GitHub Actions 驗證
+
+- 程式候選版 [d2b570d](https://github.com/Lucypigr/Popo-2026-6.2/commit/d2b570dbcc189582c6d2d86ea3c9e02cc462ebea) 的 [Godot Web 工作流程](https://github.com/Lucypigr/Popo-2026-6.2/actions/runs/49652600887) 通過 47 項回歸、Web 匯出與成品上傳。
+- 同一次流程的 Pages 部署回傳 404，GitHub 日誌指出需啟用 Pages。啟用後應執行 Godot Web，並從正式入口核對 `version.txt` 與執行該流程的 commit 一致。

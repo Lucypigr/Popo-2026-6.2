@@ -1,0 +1,399 @@
+extends Control
+## One logical safe area for mouse, keyboard and independently tracked touch pointers.
+
+signal cast_requested(id: String, direction: Vector2, mode: int)
+signal restart_requested(count: int)
+signal quality_changed(high: bool)
+
+enum { AUTO, MOUSE, TOUCH }
+const Catalog = preload("res://game/catalog.gd")
+const GOLD := Color("#caa47c")
+const IVORY := Color("#f4e2c6")
+const MUTE := Color("#b4a7a9")
+const EDGE := Color("#705264")
+const PANEL := Color("#201821ed")
+const LEFT := Vector2(127, 529)
+const ATTACK_POINTS := [Vector2(1050, 527), Vector2(974, 571), Vector2(963, 486), Vector2(1039, 438)]
+const RADII := [39.0, 31.0, 31.0, 31.0]
+const LAB_BUTTON := Rect2(1015, 25, 110, 36)
+const QUALITY_BUTTON := Rect2(894, 25, 111, 36)
+const RESTART_BUTTON := Rect2(479, 364, 194, 48)
+const BENCH_BUTTONS := [Rect2(845, 123, 80, 31), Rect2(937, 123, 80, 31), Rect2(1029, 123, 80, 31)]
+const RUN_BUTTON := Rect2(845, 163, 264, 32)
+const FONT_PATH := "res://assets/fonts/Interface.otf"
+const TITLE_PATH := "res://assets/fonts/Title.otf"
+
+var typeface: Font
+var title_face: Font
+var mouse_mode := true
+var mouse_attack := false
+var lab_open := false
+var quality := true
+var joystick := -1
+var stick := Vector2.ZERO
+var touch_skill: Dictionary = {}
+var aiming := -1
+var aim_vector := Vector2.ZERO
+var current_health := 1.0
+var max_health := 1.0
+var cooldowns: Dictionary = {}
+var damage_flash := 0.0
+var room := ""
+var wave := 1
+var living := 0
+var embers := 0
+var stress := 0
+var fps := 0
+var bullets := 0
+var cpu := 0.0
+var draws := 0
+var message := ""
+var message_time := 0.0
+var result := ""
+var results_kills := 0
+var results_embers := 0
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	typeface = load(FONT_PATH) if ResourceLoader.exists(FONT_PATH) else ThemeDB.fallback_font
+	title_face = load(TITLE_PATH) if ResourceLoader.exists(TITLE_PATH) else typeface
+	if OS.has_feature("web"):
+		mouse_mode = not bool(JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches"))
+	elif DisplayServer.is_touchscreen_available():
+		mouse_mode = false
+
+func _process(delta: float) -> void:
+	message_time = maxf(0.0, message_time - delta)
+	queue_redraw()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		reset_touch()
+
+func reset_touch() -> void:
+	joystick = -1
+	stick = Vector2.ZERO
+	touch_skill.clear()
+	mouse_attack = false
+	aiming = -1
+	aim_vector = Vector2.ZERO
+
+func movement() -> Vector2:
+	if not result.is_empty():
+		return Vector2.ZERO
+	var keyboard := Vector2(
+		int(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - int(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),
+		int(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - int(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
+	)
+	return stick if joystick >= 0 else keyboard.limit_length()
+
+func cursor_direction(origin: Vector2, camera: Camera3D) -> Vector2:
+	if not mouse_mode:
+		return Vector2.ZERO
+	var cursor := get_global_mouse_position()
+	if not Rect2(Vector2.ZERO, Vector2(1152, 648)).has_point(cursor):
+		return Vector2.ZERO
+	var ray_start := camera.project_ray_origin(cursor)
+	var ray := camera.project_ray_normal(cursor)
+	var cross: Variant = Plane(Vector3.UP, 0).intersects_ray(ray_start, ray)
+	if cross == null:
+		return Vector2.ZERO
+	return origin.direction_to(Vector2(cross.x, cross.z))
+
+func auto_attack_held() -> bool:
+	return mouse_attack
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		mouse_mode = true
+		match event.physical_keycode:
+			KEY_TAB, KEY_F1:
+				lab_open = not lab_open
+				get_viewport().set_input_as_handled()
+			KEY_1, KEY_2, KEY_3:
+				if lab_open:
+					restart_requested.emit([25, 50, 100][event.physical_keycode - KEY_1])
+			KEY_ENTER, KEY_SPACE:
+				if not result.is_empty():
+					restart_requested.emit(0)
+			KEY_Q:
+				request_skill(1, Vector2.ZERO, MOUSE)
+			KEY_E:
+				request_skill(2, Vector2.ZERO, MOUSE)
+			KEY_R:
+				request_skill(3, Vector2.ZERO, MOUSE)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		mouse_mode = true
+		if not event.pressed:
+			mouse_attack = false
+		elif not interface_press(event.position, true):
+			mouse_attack = true
+			request_skill(0, Vector2.ZERO, MOUSE)
+	elif event is InputEventScreenTouch:
+		mouse_mode = false
+		touch(event)
+	elif event is InputEventScreenDrag:
+		mouse_mode = false
+		if event.index == joystick:
+			stick = ((event.position - LEFT) / 55.0).limit_length()
+		elif touch_skill.has(event.index):
+			aiming = event.index
+			aim_vector = event.position - touch_skill[event.index].start
+			touch_skill[event.index].drag = aim_vector
+	if event is InputEventMouseMotion and not mouse_mode and joystick == -1 and touch_skill.is_empty():
+		if event.relative.length() >= 3.0:
+			mouse_mode = true
+
+func touch(event: InputEventScreenTouch) -> void:
+	if event.pressed:
+		if interface_press(event.position, false):
+			return
+		if event.position.distance_to(LEFT) <= 100.0 and joystick == -1:
+			joystick = event.index
+			stick = ((event.position - LEFT) / 55.0).limit_length()
+		else:
+			var slot := ability_at(event.position)
+			if slot >= 0:
+				touch_skill[event.index] = {"slot": slot, "start": event.position, "drag": Vector2.ZERO}
+		return
+	if joystick == event.index:
+		joystick = -1
+		stick = Vector2.ZERO
+	if touch_skill.has(event.index):
+		var data: Dictionary = touch_skill[event.index]
+		var offset: Vector2 = event.position - data.start
+		if offset.length() < 17.0 and data.drag.length() >= 17.0:
+			offset = data.drag
+		touch_skill.erase(event.index)
+		if not event.canceled:
+			request_skill(data.slot, offset.normalized(), TOUCH if offset.length() >= 17.0 else AUTO)
+	if aiming == event.index:
+		aiming = -1
+		aim_vector = Vector2.ZERO
+
+func interface_press(point: Vector2, mouse: bool) -> bool:
+	if not result.is_empty() and RESTART_BUTTON.has_point(point):
+		restart_requested.emit(0)
+		return true
+	if LAB_BUTTON.has_point(point):
+		lab_open = not lab_open
+		return true
+	if QUALITY_BUTTON.has_point(point):
+		quality = not quality
+		quality_changed.emit(quality)
+		return true
+	if lab_open:
+		for i in BENCH_BUTTONS.size():
+			if BENCH_BUTTONS[i].has_point(point):
+				restart_requested.emit([25, 50, 100][i])
+				return true
+		if RUN_BUTTON.has_point(point):
+			restart_requested.emit(0)
+			return true
+		if Rect2(830, 75, 294, 174).has_point(point):
+			return true
+	if mouse:
+		var slot := ability_at(point)
+		if slot >= 0:
+			request_skill(slot, Vector2.ZERO, AUTO)
+			return true
+	return not result.is_empty()
+
+func request_skill(slot: int, direction: Vector2, mode: int) -> void:
+	if result.is_empty():
+		cast_requested.emit(Catalog.SKILL_ORDER[slot], direction, mode)
+
+func ability_at(point: Vector2) -> int:
+	for i in ATTACK_POINTS.size():
+		if point.distance_to(ATTACK_POINTS[i]) <= RADII[i] + 4:
+			return i
+	return -1
+
+func announce(text: String) -> void:
+	message = text
+	message_time = 2.65
+
+func show_result(state: String, kills: int = 0, collected: int = 0) -> void:
+	result = state
+	results_kills = kills
+	results_embers = collected
+
+func update_status(location: String, current_wave: int, count: int, collected: int, benchmark: int) -> void:
+	room = location
+	wave = current_wave
+	living = count
+	embers = collected
+	stress = benchmark
+
+func update_diagnostics(new_fps: int, count: int, projectile_count: int, cpu_time: float, draw_calls: int) -> void:
+	fps = new_fps
+	living = count
+	bullets = projectile_count
+	cpu = cpu_time
+	draws = draw_calls
+
+func update_combat(hp: float, maximum: float, recharge: Dictionary, flash: float) -> void:
+	current_health = hp
+	max_health = maximum
+	cooldowns = recharge
+	damage_flash = flash
+
+func _draw() -> void:
+	if typeface == null:
+		return
+	shade_edge()
+	draw_header()
+	draw_vitals()
+	if not mouse_mode:
+		draw_joystick()
+	for index in ATTACK_POINTS.size():
+		draw_skill(index)
+	if aiming >= 0 and aim_vector.length() >= 17.0 and touch_skill.has(aiming):
+		var slot: int = touch_skill[aiming].slot
+		var origin: Vector2 = ATTACK_POINTS[slot]
+		var dir := aim_vector.normalized()
+		var color: Color = Catalog.SKILLS[Catalog.SKILL_ORDER[slot]].color
+		draw_line(origin, origin + dir * 81.0, Color(color, 0.82), 3.0, true)
+		draw_colored_polygon(PackedVector2Array([origin + dir * 95.0, origin + dir * 76.0 + dir.orthogonal() * 7.0, origin + dir * 76.0 - dir.orthogonal() * 7.0]), color)
+	if message_time > 0.0 and result.is_empty():
+		var alpha := clampf(message_time * 1.65, 0, 1)
+		var plaque := Rect2(414, 84, 324, 47)
+		panel(plaque, Color(0.11, 0.08, 0.12, alpha * 0.82), Color(GOLD, alpha * 0.62))
+		centered(message, Vector2(576, 115), 20, Color(IVORY, alpha), title_face)
+	if lab_open:
+		draw_lab()
+	if not result.is_empty():
+		draw_result()
+
+func shade_edge() -> void:
+	for i in 14:
+		var amount := float(14 - i) / 14.0
+		var shadow := Color(0.047, 0.027, 0.057, amount * 0.064)
+		draw_rect(Rect2(0, i * 5, 1152, 5), shadow)
+		draw_rect(Rect2(0, 643 - i * 5, 1152, 5), shadow)
+	if damage_flash > 0.0:
+		draw_rect(Rect2(2, 2, 1148, 644), Color(0.96, 0.16, 0.19, damage_flash * 1.5), false, 9)
+
+func draw_header() -> void:
+	panel(Rect2(25, 24, 260, 64), PANEL, EDGE)
+	draw_circle(Vector2(51, 55), 16, Color("#493142"))
+	draw_colored_polygon(PackedVector2Array([Vector2(51, 40), Vector2(60, 55), Vector2(51, 70), Vector2(42, 55)]), GOLD)
+	draw_circle(Vector2(51, 55), 3.5, Color("#533140"))
+	write("餘燼地窖", Vector2(77, 56), 26, IVORY, title_face)
+	write(room, Vector2(78, 77), 12, MUTE)
+	panel(Rect2(465, 23, 222, 41), PANEL, EDGE)
+	centered("敵群 %d / 3    ·    剩餘 %d" % [wave, living] if stress == 0 else "壓力測試    ·    剩餘 %d" % living, Vector2(576, 49), 16, IVORY)
+	button(QUALITY_BUTTON, "畫質 · 高" if quality else "畫質 · 低", false)
+	button(LAB_BUTTON, "效能測試", lab_open)
+
+func draw_vitals() -> void:
+	var box := Rect2(347, 552, 453, 73)
+	panel(box, PANEL, EDGE)
+	write("生命", Vector2(368, 578), 15, IVORY)
+	var value := "%d / %d" % [int(current_health), int(max_health)]
+	write(value, Vector2(421, 578), 15, Color("#e7b7ad"))
+	var hp := Rect2(369, 588, 290, 13)
+	draw_rect(hp, Color("#422835"))
+	var fill := hp
+	fill.size.x *= clampf(current_health / maxf(max_health, 1.0), 0.0, 1.0)
+	if fill.size.x > 0.0:
+		draw_rect(fill, Color("#a84e50"))
+		draw_rect(Rect2(fill.position, Vector2(fill.size.x, 2)), Color("#dc8774"))
+	draw_rect(hp, Color("#784a58"), false, 1)
+	draw_line(Vector2(678, 568), Vector2(678, 607), EDGE, 1)
+	draw_circle(Vector2(704, 585), 8, Color("#4d3134"))
+	draw_colored_polygon(PackedVector2Array([Vector2(704, 575), Vector2(711, 585), Vector2(704, 593), Vector2(697, 585)]), Color("#e5ae6e"))
+	write("餘燼 %d" % embers, Vector2(721, 592), 17, IVORY)
+	var prompt := "WASD 移動 · 左鍵攻擊 · Q / E / R 施法" if mouse_mode else "點按自動瞄準 · 拖曳技能手動瞄準"
+	centered(prompt, Vector2(576, 642), 12, MUTE)
+
+func draw_joystick() -> void:
+	draw_circle(LEFT, 63, Color("#1c1525b9"))
+	draw_arc(LEFT, 63, 0, TAU, 54, Color("#936e6dcc"), 2, true)
+	draw_arc(LEFT, 49, 0, TAU, 48, Color("#613f53b2"), 1.4, true)
+	for n in 4:
+		var direction := Vector2.from_angle(n * PI / 2)
+		draw_line(LEFT + direction * 49, LEFT + direction * 59, Color("#b48a78"), 2.0, true)
+	var nub := LEFT + stick * 46.0
+	draw_circle(nub, 24, Color("#5b3e4eea"))
+	draw_arc(nub, 23, 0, TAU, 30, Color("#d7a77c"), 1.8, true)
+	centered("移動", LEFT + Vector2(0, 86), 13, IVORY)
+
+func draw_skill(index: int) -> void:
+	var id: String = Catalog.SKILL_ORDER[index]
+	var spec: Dictionary = Catalog.SKILLS[id]
+	var at: Vector2 = ATTACK_POINTS[index]
+	var radius: float = RADII[index]
+	var tint: Color = spec.color
+	var remaining: float = cooldowns.get(id, 0.0)
+	draw_circle(at, radius + 4, Color("#211724e8"))
+	draw_circle(at, radius - 3, Color("#342633ee"))
+	draw_arc(at, radius, 0.0, TAU, 50, tint.darkened(0.34), 1.9, true)
+	if remaining > 0.0:
+		draw_circle(at, radius - 4, Color("#221824cc"))
+		draw_arc(at, radius, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - remaining / float(spec.cooldown)), 36, tint, 3.5, true)
+		centered("%.1f" % remaining, at + Vector2(0, -2), 15, IVORY)
+	else:
+		draw_icon(index, at + Vector2(0, -10), tint)
+	centered(spec.label, at + Vector2(0, 17), 13 if index == 0 else 12, IVORY)
+	if mouse_mode:
+		centered(spec.pc, at + Vector2(0, radius + 15), 11, MUTE)
+
+func draw_icon(index: int, point: Vector2, tint: Color) -> void:
+	match index:
+		0:
+			draw_line(point + Vector2(-11, 10), point + Vector2(11, -11), tint, 4.5, true)
+			draw_line(point + Vector2(-9, 1), point + Vector2(0, 10), tint, 3, true)
+		1:
+			draw_colored_polygon(PackedVector2Array([point + Vector2(-14, 11), point + Vector2(-8, -3), point + Vector2(7, -14), point + Vector2(14, -6), point + Vector2(10, 7), point + Vector2(2, 10)]), tint)
+		2:
+			for i in 3:
+				var dir := Vector2.from_angle(PI * (0.12 + i / 3.0)) * 13
+				draw_line(point - dir, point + dir, tint, 2.5, true)
+		3:
+			draw_colored_polygon(PackedVector2Array([point + Vector2(1, -14), point + Vector2(-9, 1), point + Vector2(-1, 0), point + Vector2(-5, 13), point + Vector2(11, -5), point + Vector2(3, -3)]), tint)
+
+func draw_lab() -> void:
+	panel(Rect2(830, 75, 294, 174), PANEL, GOLD)
+	write("同場敵群", Vector2(846, 108), 16, IVORY, title_face)
+	for i in BENCH_BUTTONS.size():
+		var count: int = [25, 50, 100][i]
+		button(BENCH_BUTTONS[i], str(count), stress == count)
+	button(RUN_BUTTON, "返回冒險", stress == 0)
+	write("%d FPS    ·    投射物 %d    ·    Draw %d" % [fps, bullets, draws], Vector2(844, 215), 13, IVORY)
+	write("CPU %.1f ms    ·    GPU 無計時" % cpu, Vector2(844, 236), 12, MUTE)
+
+func draw_result() -> void:
+	draw_rect(Rect2(0, 0, 1152, 648), Color("#120e1abb"))
+	panel(Rect2(386, 215, 380, 245), Color("#241b28fa"), GOLD)
+	if result == "ready":
+		centered("餘燼地窖", Vector2(576, 279), 38, IVORY, title_face)
+		centered("穿越三個戰區，擊退三波敵群", Vector2(576, 325), 17, MUTE)
+		button(RESTART_BUTTON, "進入地窖", true)
+		return
+	centered("地窖已淨空" if result == "clear" else "你倒在地窖", Vector2(576, 284), 34, IVORY, title_face)
+	centered("擊殺 %d    ·    餘燼 %d" % [results_kills, results_embers], Vector2(576, 330), 19, MUTE)
+	button(RESTART_BUTTON, "重新挑戰", true)
+
+func panel(rect: Rect2, fill: Color, outline: Color) -> void:
+	var p := rect.position
+	var q := rect.end
+	var c := 8.0
+	var corners := PackedVector2Array([Vector2(p.x + c, p.y), Vector2(q.x - c, p.y), Vector2(q.x, p.y + c), Vector2(q.x, q.y - c), Vector2(q.x - c, q.y), Vector2(p.x + c, q.y), Vector2(p.x, q.y - c), Vector2(p.x, p.y + c)])
+	draw_colored_polygon(corners, fill)
+	corners.append(corners[0])
+	draw_polyline(corners, outline, 1.3, true)
+
+func button(rect: Rect2, text: String, active: bool) -> void:
+	var hovered := mouse_mode and rect.has_point(get_global_mouse_position())
+	panel(rect, Color("#513745") if active or hovered else PANEL, GOLD if active or hovered else EDGE)
+	centered(text, Vector2(rect.get_center().x, rect.get_center().y + 6.0), 15, IVORY)
+
+func write(value: String, at: Vector2, height: int, tint: Color, font: Font = null) -> void:
+	draw_string(font if font != null else typeface, at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, height, tint)
+
+func centered(value: String, at: Vector2, height: int, tint: Color, font: Font = null) -> void:
+	var face := font if font != null else typeface
+	var width := face.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, height).x
+	write(value, at - Vector2(width * 0.5, 0), height, tint, face)

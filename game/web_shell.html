@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#17131c">
+<title>餘燼地窖</title>
+$GODOT_HEAD_INCLUDE
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#17131c;color:#f1dfc7;font:16px system-ui,sans-serif}
+canvas{display:block;width:100%;height:100%;outline:0;touch-action:none}
+#loading,#rotate{position:fixed;inset:0;display:grid;align-content:center;justify-items:center;gap:14px;background:radial-gradient(ellipse at center,#362632,#17131c 70%);text-align:center;padding:24px}
+#loading[hidden],#rotate[hidden]{display:none}
+strong{font-size:clamp(26px,5vw,48px);letter-spacing:.18em} small{color:#c0aeb9}
+progress{accent-color:#c79873;width:min(290px,70vw);height:8px}
+@media (orientation:portrait) and (pointer:coarse){#rotate[hidden]{display:grid}#rotate{pointer-events:none}}
+</style>
+</head>
+<body>
+<canvas id="canvas" aria-label="餘燼地窖遊戲畫面" tabindex="0"></canvas>
+<section id="loading"><strong>餘燼地窖</strong><small id="status" role="status">載入地下城</small><progress id="bar" aria-label="載入進度"></progress></section>
+<section id="rotate" hidden><strong>餘燼地窖</strong><small>請將手機轉為橫向</small></section>
+<script src="$GODOT_URL"></script>
+<script>
+const engine=new Engine($GODOT_CONFIG);
+const statusText=document.getElementById('status');
+const bar=document.getElementById('bar');
+engine.startGame({canvas:document.getElementById('canvas'),onProgress(current,total){if(total>0){bar.max=total;bar.value=current;}}}).then(()=>{
+  document.getElementById('loading').hidden=true;
+  document.getElementById('canvas').focus();
+}).catch(error=>{
+  bar.hidden=true;
+  statusText.textContent='遊戲載入失敗。'+(error.message||String(error));
+  console.error(error);
+});
+</script>
+</body>
+</html>

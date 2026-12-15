@@ -1,0 +1,373 @@
+extends Node3D
+## Fixed-step dungeon loop. Arena, combat and controls communicate through narrow interfaces.
+
+const Arena = preload("res://game/arena.gd")
+const Art = preload("res://game/stage_art.gd")
+const Actor = preload("res://game/actor.gd")
+const Combat = preload("res://game/combat.gd")
+const Overlay = preload("res://game/overlay.gd")
+const Catalog = preload("res://game/catalog.gd")
+const MAX_HEALTH := 160.0
+const WALK_SPEED := 6.75
+const WAVE_SIZES := [12, 18, 24]
+const PLAYER := {"health": MAX_HEALTH, "size": 1.11, "color": Color("#b5a585")}
+
+var arena: Arena
+var art: Art
+var combat: Combat
+var hud: Overlay
+var camera: Camera3D
+var hero: Actor
+var actors: Node3D
+var drops: Node3D
+var enemies: Array[Actor] = []
+var pickups: Array[Dictionary] = []
+var defeated: Dictionary = {}
+var rng := RandomNumberGenerator.new()
+var tick_id := 0
+var living := 0
+var kills := 0
+var embers := 0
+var wave := 0
+var wave_timer := 0.0
+var diagnostics := 0.0
+var stress_size := 0
+var outcome := ""
+var damage_flash := 0.0
+var damage_lock := 0.0
+var browser_probe := false
+var perf_frames := 0
+var perf_start_usec := 0
+var perf_window_usec := 0
+var perf_samples: Array[float] = []
+var aim_marker: MeshInstance3D
+var camera_anchor := Vector3.ZERO
+
+func _ready() -> void:
+	arena = Arena.new()
+	add_child(arena)
+	art = Art.new()
+	add_child(art)
+	art.construct(arena)
+	camera = Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 20.6
+	camera.rotation_degrees.x = -46
+	camera.current = true
+	camera.near = 0.1
+	camera.far = 82
+	add_child(camera)
+	aim_marker = art.piece(self, Vector3.ZERO, Vector3(0.22, 0.035, 0.32), Color("#dcb184"), "disc", true)
+	aim_marker.hide()
+	actors = Node3D.new()
+	add_child(actors)
+	drops = Node3D.new()
+	add_child(drops)
+	combat = Combat.new()
+	add_child(combat)
+	combat.prepare(arena, art)
+	combat.hit_resolved.connect(on_hit)
+	combat.actor_defeated.connect(on_defeat)
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	hud = Overlay.new()
+	layer.add_child(hud)
+	hud.cast_requested.connect(cast)
+	hud.restart_requested.connect(start_run)
+	hud.quality_changed.connect(set_quality)
+	if OS.has_feature("web"):
+		browser_probe = "probe=1" in str(JavaScriptBridge.eval("window.location.search"))
+	start_run()
+	finish("ready")
+
+func start_run(population: int = 0) -> void:
+	for child in actors.get_children():
+		actors.remove_child(child)
+		child.queue_free()
+	for child in drops.get_children():
+		drops.remove_child(child)
+		child.queue_free()
+	enemies.clear()
+	pickups.clear()
+	defeated.clear()
+	stress_size = population if population in [25, 50, 100] else 0
+	rng.seed = 521016 + stress_size
+	kills = 0
+	embers = 0
+	living = 0
+	wave = 1
+	wave_timer = 0.0
+	damage_flash = 0.0
+	damage_lock = 0.0
+	tick_id = 0
+	outcome = ""
+	perf_start_usec = Time.get_ticks_usec()
+	perf_window_usec = 0
+	perf_frames = 0
+	perf_samples.clear()
+	hero = Actor.new()
+	actors.add_child(hero)
+	hero.setup(art, "wanderer", PLAYER, Vector2(-14.0, 1.3) if stress_size == 0 else Vector2.ZERO)
+	camera_anchor = Vector3(hero.pos.x, 0.0, hero.pos.y)
+	update_camera(0)
+	combat.reset(hero)
+	hud.reset_touch()
+	hud.show_result("")
+	spawn_wave()
+	arena.update_flow(hero.pos)
+	arena.refresh_buckets(enemies)
+	refresh_hud()
+	publish_probe()
+
+func spawn_wave() -> void:
+	var amount := stress_size if stress_size > 0 else int(WAVE_SIZES[wave - 1])
+	for i in amount:
+		var enemy_id: String = Catalog.ENEMY_ORDER[i % Catalog.ENEMY_ORDER.size()]
+		if stress_size == 0:
+			enemy_id = "cryptmaul" if i % 8 == 7 or (i == 4 and wave == 1) else "hexdrifter" if i % 3 == 2 else "cinderling"
+		var point := find_spawn(i, amount)
+		var enemy := Actor.new()
+		actors.add_child(enemy)
+		enemy.setup(art, enemy_id, Catalog.ENEMIES[enemy_id], point)
+		enemy.recovery = rng.randf_range(0.15, 0.85)
+		enemies.append(enemy)
+	living += amount
+	hud.announce("壓力測試 · %d 隻" % amount if stress_size else "第 %d 波 · %s" % [wave, Arena.ROOM_NAMES[wave - 1]])
+
+func find_spawn(index: int, amount: int) -> Vector2:
+	var room_x: float = [-14.2, 0.0, 14.2][wave - 1]
+	for attempt in 80:
+		var point: Vector2
+		if stress_size > 0:
+			var theta := index * TAU / amount + rng.randf_range(-0.1, 0.1)
+			point = Vector2.from_angle(theta) * rng.randf_range(5.0, 12.0) + Vector2(rng.randf_range(-0.4, 0.4), 0.0)
+		else:
+			point = Vector2(room_x + rng.randf_range(-5.8, 5.8), rng.randf_range(-7.8, 6.4))
+		if arena.walkable(point, 0.75) and point.distance_squared_to(hero.pos) >= (21.0 if stress_size == 0 and wave == 1 else 13.0):
+			var free := true
+			for enemy in enemies:
+				if enemy.alive and enemy.pos.distance_squared_to(point) < 0.64:
+					free = false
+					break
+			if free or attempt > 55:
+				return point
+	return Vector2(0, -4)
+
+func _physics_process(delta: float) -> void:
+	if hero == null or not outcome.is_empty():
+		return
+	tick_id += 1
+	combat.hero_immune = stress_size > 0 or damage_lock > 0.0
+	damage_lock = maxf(0.0, damage_lock - delta)
+	var move := hud.movement()
+	if not move.is_zero_approx():
+		hero.pos = arena.move(hero.pos, move * WALK_SPEED * delta, hero.radius)
+		if hero.swish <= 0.0:
+			hero.facing = move.normalized()
+	if tick_id % 10 == 1:
+		arena.update_flow(hero.pos)
+	arena.refresh_buckets(enemies)
+	if hud.auto_attack_held():
+		var direction := hud.cursor_direction(hero.pos, camera)
+		combat.cast("ash_strike", direction, not direction.is_zero_approx())
+	enemy_steps(delta)
+	combat.tick(delta)
+	if not hero.alive:
+		return
+	collect_pickups(delta)
+	for enemy in defeated.keys():
+		defeated[enemy] -= delta
+		if defeated[enemy] <= 0.0:
+			defeated.erase(enemy)
+			enemies.erase(enemy)
+			enemy.queue_free()
+	if living == 0:
+		wave_timer += delta
+		if stress_size > 0:
+			if wave_timer >= 0.9:
+				wave_timer = 0.0
+				spawn_wave()
+		elif wave == WAVE_SIZES.size():
+			finish("clear")
+		elif wave_timer >= 1.7:
+			wave_timer = 0.0
+			wave += 1
+			spawn_wave()
+
+func enemy_steps(delta: float) -> void:
+	for i in enemies.size():
+		var enemy := enemies[i]
+		if not enemy.alive:
+			continue
+		var spec := enemy.spec
+		enemy.recovery = maxf(enemy.recovery - delta, 0.0)
+		if enemy.windup > 0.0:
+			enemy.windup = maxf(enemy.windup - delta, 0.0)
+			if enemy.windup <= 0.0:
+				enemy_attack(enemy)
+				if not hero.alive:
+					return
+			continue
+		if (tick_id + i) % 5 == 0:
+			var distance := enemy.pos.distance_to(hero.pos)
+			var direct := enemy.pos.direction_to(hero.pos)
+			var clear := false
+			if distance <= spec.reach:
+				clear = arena.line_clear(enemy.pos, hero.pos)
+			if clear and enemy.recovery <= 0.0:
+				enemy.windup = spec.prep
+				enemy.strike_direction = direct
+				enemy.facing = direct
+				enemy.steering = Vector2.ZERO
+				combat.attack_warning(enemy.pos, direct, minf(distance + 0.5, spec.reach), spec.prep)
+				continue
+			var desired := Vector2.ZERO
+			if spec.behavior == &"ranged" and clear and distance < 3.2:
+				desired = -direct
+			elif not clear or distance > spec.reach * 0.82:
+				desired = arena.steer(enemy.pos, hero.pos)
+			var separate := Vector2.ZERO
+			for neighbor: Actor in arena.nearby(enemy.pos, 1.13):
+				if neighbor != enemy:
+					var away := enemy.pos - neighbor.pos
+					if away.length_squared() > 0.001:
+						separate += away.normalized() * (1.14 - away.length())
+			enemy.steering = (desired + separate.limit_length(1.0) * 0.60).limit_length(1.0)
+			if not desired.is_zero_approx():
+				enemy.facing = desired.normalized()
+			elif clear:
+				enemy.facing = direct
+		enemy.pos = arena.move(enemy.pos, enemy.steering * float(spec.speed) * delta, enemy.radius)
+
+func enemy_attack(enemy: Actor) -> void:
+	var spec := enemy.spec
+	enemy.recovery = spec.recover
+	enemy.swish = 0.31
+	if spec.behavior == &"ranged":
+		combat.enemy_shot(enemy.pos, enemy.strike_direction, spec.damage, enemy.kind)
+		return
+	var offset := hero.pos - enemy.pos
+	var cutoff := 0.32 if spec.behavior == &"heavy" else 0.57
+	if offset.length() <= spec.reach + 0.32 and (offset.length_squared() < 0.16 or offset.normalized().dot(enemy.strike_direction) >= cutoff) and arena.line_clear(enemy.pos, hero.pos):
+		combat.damage(hero, spec.damage, {"skill": enemy.kind}, Color("#ff7d77"))
+	var impact := enemy.pos + enemy.strike_direction * float(spec.reach) * 0.66
+	combat.spark(impact, 0.19, Color("#d18a68"), 0.21, 1.0 if spec.behavior == &"heavy" else 0.56)
+
+func cast(skill: String, screen_direction: Vector2, mode: int) -> void:
+	if hero == null or not outcome.is_empty():
+		return
+	var direction := screen_direction
+	if mode == Overlay.MOUSE:
+		direction = hud.cursor_direction(hero.pos, camera)
+	combat.cast(skill, direction, mode != Overlay.AUTO)
+
+func set_quality(high: bool) -> void:
+	combat.high_quality = high
+	art.high_quality(high)
+	get_viewport().scaling_3d_scale = 1.0 if high else 0.70
+
+func on_hit(target: Actor, _amount: int, _event: Dictionary) -> void:
+	if target == hero:
+		damage_flash = 0.19
+		damage_lock = 0.30
+		if stress_size > 0:
+			hero.health = hero.maximum
+
+func on_defeat(target: Actor, _event: Dictionary) -> void:
+	if target == hero:
+		finish("dead")
+		return
+	living -= 1
+	kills += 1
+	defeated[target] = 0.49
+	if stress_size == 0:
+		drop(target.pos, kills % 5 == 0 or target.kind == "cryptmaul")
+
+func drop(at: Vector2, healing: bool) -> void:
+	var color := Color("#9fdf9b") if healing else Color("#fbc57d")
+	var model := art.piece(drops, Vector3(at.x, 0.36, at.y), Vector3(0.33, 0.54, 0.33), color, "spire", true)
+	pickups.append({"node": model, "pos": at, "heal": healing, "age": 0.0})
+
+func collect_pickups(delta: float) -> void:
+	for i in range(pickups.size() - 1, -1, -1):
+		var item := pickups[i]
+		item.age += delta
+		item.node.position.y = 0.44 + sin(item.age * 5.0) * 0.10
+		item.node.rotation.y += delta * 2.6
+		if hero.pos.distance_squared_to(item.pos) > 2.56:
+			continue
+		if item.heal:
+			hero.health = minf(hero.maximum, hero.health + 31.0)
+			combat.spark(hero.pos, 0.89, Color("#adf6aa"), 0.22, 0.93)
+		else:
+			embers += 1
+		item.node.queue_free()
+		pickups.remove_at(i)
+
+func finish(result: String) -> void:
+	outcome = result
+	hud.reset_touch()
+	hud.show_result(result, kills, embers)
+	publish_probe()
+
+func _process(delta: float) -> void:
+	if hero == null:
+		return
+	update_camera(delta)
+	var mouse_direction := hud.cursor_direction(hero.pos, camera)
+	aim_marker.visible = hud.mouse_mode and outcome.is_empty() and not mouse_direction.is_zero_approx()
+	if aim_marker.visible:
+		var at := hero.pos + mouse_direction * 1.56
+		aim_marker.position = Vector3(at.x, 0.095, at.y)
+	hero.sync_view(delta, not hud.movement().is_zero_approx(), true)
+	var ground_center := Vector2(camera.position.x, camera.position.z - 18.4)
+	var visible_half_width := camera.size * 1152.0 / 648.0 * 0.5 + 2.3
+	var visible_half_depth := camera.size / sin(deg_to_rad(46.0)) * 0.5 + 3.0
+	for enemy in enemies:
+		var offset := enemy.pos - ground_center
+		var draw := absf(offset.x) <= visible_half_width and absf(offset.y) <= visible_half_depth
+		enemy.visible = draw
+		var detailed := draw and (combat.high_quality or enemy.pos.distance_squared_to(hero.pos) <= 81.0)
+		enemy.sync_view(delta, not enemy.steering.is_zero_approx() and enemy.windup <= 0, detailed)
+	combat.animate(delta)
+	damage_flash = maxf(0.0, damage_flash - delta)
+	hud.update_combat(hero.health, hero.maximum, combat.cooldowns, damage_flash)
+	if stress_size > 0:
+		sample_performance(Time.get_ticks_usec())
+	diagnostics += delta
+	if diagnostics >= 0.3:
+		diagnostics = 0.0
+		refresh_hud()
+		publish_probe()
+
+func sample_performance(now_usec: int) -> void:
+	if now_usec - perf_start_usec < 2_000_000:
+		return
+	if perf_window_usec == 0:
+		perf_window_usec = now_usec
+		return
+	perf_frames += 1
+	var elapsed_usec := now_usec - perf_window_usec
+	if elapsed_usec < 1_000_000:
+		return
+	perf_samples.append(perf_frames * 1_000_000.0 / elapsed_usec)
+	if perf_samples.size() > 45:
+		perf_samples.pop_front()
+	perf_frames = 0
+	perf_window_usec = now_usec
+
+func update_camera(delta: float) -> void:
+	var point := Vector3(clampf(hero.pos.x, -4.8, 4.8), 0.0, clampf(hero.pos.y, -7.5, 7.5))
+	camera_anchor = camera_anchor.lerp(point, 1.0 - exp(-delta * 6.5)) if delta > 0 else point
+	camera.position = camera_anchor + Vector3(0.0, 19.0, 18.4)
+	camera.size = 23.0 if stress_size else 20.6
+
+func refresh_hud() -> void:
+	hud.update_status(arena.room_name(hero.pos.x), wave, living, embers, stress_size)
+	hud.update_diagnostics(Engine.get_frames_per_second(), living, combat.projectile_count(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+
+func publish_probe() -> void:
+	if not browser_probe or hero == null:
+		return
+	var state := {"version":"0.1.0", "position":[hero.pos.x, hero.pos.y], "health":hero.health, "enemies":living, "projectiles":combat.projectile_count(), "cooldowns":combat.cooldowns, "last_chain_hits":combat.last_chain_hits, "kills":kills, "mode":stress_size, "outcome":outcome, "touch":not hud.mouse_mode, "width":get_viewport().get_visible_rect().size.x, "height":get_viewport().get_visible_rect().size.y, "quality":hud.quality, "facing":[hero.facing.x,hero.facing.y], "fps":Engine.get_frames_per_second(), "samples":perf_samples, "frames":Engine.get_process_frames(), "draws":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)}
+	JavaScriptBridge.eval("window.__M01 = " + JSON.stringify(state))

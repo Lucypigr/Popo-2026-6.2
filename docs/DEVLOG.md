@@ -118,3 +118,5 @@ Chromium 159、ANGLE SwiftShader、844×390、倍率 1，高畫質。每個模�
 | 100 | 2.87 | 2.78 |
 
 同主機 Chromium／SwiftShader、橫向 844×390、畫質高，兩版各取六個約一秒樣本。100 隻約降 3%，其餘兩組未降，這組測量無明顯退步且有短窗波動。這是軟體渲染資料，iPhone Safari 真機效能仍未測。
+- 首次正式站複驗發現立即重整可能早於 IndexedDB 寫入。修正版 `ProfileFile` 在瀏覽器造成獎勵時同步保存本機紀錄與上一代，再更新 Godot 檔案。實際擊殺、稀有落地後立即重整、從待領領取及再次立即重整皆通過，背包只有同一件，保留地面名稱和取得音效。回歸腳本 `tests/web_loot_floor.cjs`。
+- [GitHub Actions #49785752022](https://github.com/Lucypigr/Popo-2026-6.2/actions/runs/49785752022) 使用 Godot 4.7.2 通過 411 項、Web 匯出及 Pages 部署。正式 `version.txt` 核對為 [d302d2d](https://github.com/Lucypigr/Popo-2026-6.2/commit/d302d2ded686f6a7f8362b3b524c8a26c20a9a4d)。以正式下載的檔案再次通過立即重整與單次領取。尚未找到對應 Notion 專案頁。

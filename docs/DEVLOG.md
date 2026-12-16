@@ -58,3 +58,4 @@ Chromium 159／Linux、ANGLE SwiftShader 軟體渲染、844×390 橫向、裝置
 
 - 橫向 Chromium Web 實測木樁火魂彈造成 45 點初始傷害、顯示燃燒並更新 DPS。11 個圖示載入，元素精靈進入固定物件池，實際 Web Audio 數位訊號非零，施放、命中、暴擊與格擋四種音效均有播放。冷卻與法力重置及離開後回到三波戰鬥均通過。
 - M01.1 的黑邊斜拖、放手即停、雙指施法、觸控取消、切頁和旋轉，以及桌面 WASD、瞄準、碰撞和死亡重開，均通過 Chromium Web 回歸。
+- [GitHub Actions](https://github.com/Lucypigr/Popo-2026-6.2/actions/runs/49731631914) 通過 185 項回歸、Web 匯出及 Pages 部署。[正式站](https://lucypigr.github.io/Popo-2026-6.2/) 版本記錄核對為 `2eaa17a`，首頁、JavaScript、WASM 和 PCK 均回傳 HTTP 200。以正式站實際下載的資源複驗木樁、六種異常按鈕、元素畫面及四種音效輸出。

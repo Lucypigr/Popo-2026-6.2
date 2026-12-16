@@ -13,6 +13,8 @@ const Gear = preload("res://game/gear.gd")
 const GearData = preload("res://game/gear_catalog.gd")
 const Loot = preload("res://game/loot_table.gd")
 const LootField = preload("res://game/loot_field.gd")
+const EnemyAI = preload("res://game/enemy_ai.gd")
+const EnemyRules = preload("res://game/enemy_rules.gd")
 const MAX_HEALTH := 160.0
 const WALK_SPEED := 6.75
 const WAVE_SIZES := [12, 18, 24]
@@ -48,6 +50,16 @@ var live_rewards := {}
 var pity_dirty := false
 var bag_notice := 0.0
 var focused_enemy: Actor
+var enemy_ai := EnemyAI.new()
+var difficulty := 0
+var difficulty_choice := 0
+var mixed_stress := false
+var mixed_choice := false
+var test_enemy := 0
+var test_affix := -1
+var test_affix_two := -1
+var test_live := false
+var test_difficulty := 0
 var probe_events: Dictionary = {}
 var outcome := ""
 var damage_flash := 0.0
@@ -84,6 +96,7 @@ func _ready() -> void:
 	combat = Combat.new()
 	add_child(combat)
 	combat.prepare(arena, art)
+	enemy_ai.prepare(self)
 	combat.hit_resolved.connect(on_hit)
 	combat.actor_defeated.connect(on_defeat)
 	var layer := CanvasLayer.new()
@@ -94,6 +107,8 @@ func _ready() -> void:
 	hud.restart_requested.connect(start_run)
 	hud.quality_changed.connect(set_quality)
 	hud.training_action.connect(training_action)
+	hud.difficulty_changed.connect(select_difficulty)
+	hud.mixed_changed.connect(select_mixed)
 	gear_rng.randomize()
 	gear.restore()
 	gems.restore()
@@ -126,6 +141,8 @@ func start_run(population: int = 0) -> void:
 	if pity_dirty or not gear.save_ok:
 		gear.save()
 		pity_dirty = not gear.save_ok
+	enemy_ai.reset()
+	test_live = false
 	for child in actors.get_children():
 		actors.remove_child(child)
 		child.queue_free()
@@ -139,6 +156,8 @@ func start_run(population: int = 0) -> void:
 	focused_enemy = null
 	probe_events.clear()
 	stress_size = population if population in [25, 50, 100] else 0
+	difficulty = difficulty_choice
+	mixed_stress = mixed_choice
 	rng.seed = 521016 + stress_size
 	kills = 0
 	embers = 0
@@ -181,20 +200,49 @@ func start_run(population: int = 0) -> void:
 	refresh_hud()
 	publish_probe()
 
+func select_difficulty(index: int) -> void:
+	difficulty_choice = clampi(index,0,2)
+	hud.difficulty_choice = difficulty_choice
+
+func select_mixed(enabled: bool) -> void:
+	mixed_choice = enabled
+	hud.mixed_choice = enabled
+
+func create_enemy(id: String, point: Vector2, affixes: Array, tier: int, summoned: bool = false, element: StringName = &"fire") -> Actor:
+	var enemy := Actor.new()
+	actors.add_child(enemy)
+	var data := EnemyRules.spec_for(id,tier,affixes,element) if not summoned else Catalog.ENEMIES.cinderling.duplicate(true)
+	if summoned:
+		data.health = 28.0
+		data.damage = 5.0
+		data.size = 0.70
+	enemy.affixes = affixes.duplicate()
+	enemy.ward_element = element
+	enemy.elite_strength = EnemyRules.DIFFICULTIES[tier].strength
+	enemy.summoned = summoned
+	enemy.setup(art,id,data,point)
+	if not affixes.is_empty():
+		enemy.identify_elite(EnemyRules.label(id,affixes,element))
+		enemy.special_cooldown = rng.randf_range(2.0,5.0)
+	enemy.recovery = rng.randf_range(0.15,0.85)
+	enemies.append(enemy)
+	living += 1
+	return enemy
+
 func spawn_wave() -> void:
-	var amount := stress_size if stress_size > 0 else int(WAVE_SIZES[wave - 1])
+	var amount := stress_size if stress_size > 0 else int(WAVE_SIZES[wave-1])
+	var tier := 2 if stress_size > 0 and mixed_stress else 0 if stress_size > 0 else difficulty
+	var rule: Dictionary = EnemyRules.DIFFICULTIES[tier]
 	for i in amount:
-		var enemy_id: String = Catalog.ENEMY_ORDER[i % Catalog.ENEMY_ORDER.size()]
-		if stress_size == 0:
-			enemy_id = "cryptmaul" if i % 8 == 7 or (i == 4 and wave == 1) else "hexdrifter" if i % 3 == 2 else "cinderling"
-		var point := find_spawn(i, amount)
-		var enemy := Actor.new()
-		actors.add_child(enemy)
-		enemy.setup(art, enemy_id, Catalog.ENEMIES[enemy_id], point)
-		enemy.recovery = rng.randf_range(0.15, 0.85)
-		enemies.append(enemy)
-	living += amount
-	hud.announce("壓力測試 · %d 隻" % amount if stress_size else "第 %d 波 · %s" % [wave, Arena.ROOM_NAMES[wave - 1]])
+		var id: String = Catalog.LEGACY_ENEMIES[i%Catalog.LEGACY_ENEMIES.size()] if stress_size > 0 and not mixed_stress else EnemyRules.composition(wave,tier,i)
+		var point := find_spawn(i,amount)
+		var affixes := []
+		# Plain stress retains M05's identical monster mix for comparison.
+		if (stress_size == 0 or mixed_stress) and (id == "cryptmaul" or rng.randf() < float(rule.elite)):
+			affixes = EnemyRules.roll_affixes(rng,id,int(rule.max))
+		var element: StringName = EnemyRules.ELEMENTS[rng.randi_range(0,3)] if "ward" in affixes else &"fire"
+		create_enemy(id,point,affixes,tier,false,element)
+	hud.announce(("混合菁英 · " if mixed_stress else "壓力測試 · ") + "%d 隻" % amount if stress_size else "第 %d 波 · %s" % [wave, Arena.ROOM_NAMES[wave-1]])
 
 func find_spawn(index: int, amount: int) -> Vector2:
 	var room_x: float = [-14.2, 0.0, 14.2][wave - 1]
@@ -234,7 +282,7 @@ func _physics_process(delta: float) -> void:
 	if hud.auto_attack_held():
 		var direction := hud.cursor_direction(hero.pos, camera)
 		combat.cast("ash_strike", direction, not direction.is_zero_approx())
-	if training == null:
+	if training == null or test_live:
 		enemy_steps(delta)
 	combat.tick(delta)
 	if not hero.alive:
@@ -261,70 +309,10 @@ func _physics_process(delta: float) -> void:
 			spawn_wave()
 
 func enemy_steps(delta: float) -> void:
-	for i in enemies.size():
-		var enemy := enemies[i]
-		if not enemy.alive:
-			continue
-		var spec := enemy.spec
-		enemy.recover_resources(delta)
-		if enemy.conditions.has(&"freeze"):
-			enemy.windup = 0.0
-			enemy.steering = Vector2.ZERO
-			continue
-		enemy.recovery = maxf(enemy.recovery - delta, 0.0)
-		if enemy.windup > 0.0:
-			enemy.windup = maxf(enemy.windup - delta, 0.0)
-			if enemy.windup <= 0.0:
-				enemy_attack(enemy)
-				if not hero.alive:
-					return
-			continue
-		if (tick_id + i) % 5 == 0:
-			var distance := enemy.pos.distance_to(hero.pos)
-			var direct := enemy.pos.direction_to(hero.pos)
-			var clear := false
-			if distance <= spec.reach:
-				clear = arena.line_clear(enemy.pos, hero.pos)
-			if clear and enemy.recovery <= 0.0:
-				enemy.windup = spec.prep
-				enemy.strike_direction = direct
-				enemy.facing = direct
-				enemy.steering = Vector2.ZERO
-				combat.attack_warning(enemy.pos, direct, minf(distance + 0.5, spec.reach), spec.prep)
-				continue
-			var desired := Vector2.ZERO
-			if spec.behavior == &"ranged" and clear and distance < 3.2:
-				desired = -direct
-			elif not clear or distance > spec.reach * 0.82:
-				desired = arena.steer(enemy.pos, hero.pos)
-			var separate := Vector2.ZERO
-			for neighbor: Actor in arena.nearby(enemy.pos, 1.13):
-				if neighbor != enemy:
-					var away := enemy.pos - neighbor.pos
-					if away.length_squared() > 0.001:
-						separate += away.normalized() * (1.14 - away.length())
-			enemy.steering = (desired + separate.limit_length(1.0) * 0.60).limit_length(1.0)
-			if not desired.is_zero_approx():
-				enemy.facing = desired.normalized()
-			elif clear:
-				enemy.facing = direct
-		enemy.pos = arena.move(enemy.pos, enemy.steering * float(spec.speed) * delta * enemy.move_factor, enemy.radius)
+	enemy_ai.step(delta)
 
 func enemy_attack(enemy: Actor) -> void:
-	var spec := enemy.spec
-	enemy.recovery = spec.recover / enemy.stats.read(&"cast_speed" if spec.behavior == &"ranged" else &"attack_speed")
-	enemy.swish = 0.31
-	if spec.behavior == &"ranged":
-		combat.enemy_shot(enemy.pos, enemy.strike_direction, spec.damage, enemy.kind, enemy)
-		return
-	var offset := hero.pos - enemy.pos
-	var cutoff := 0.32 if spec.behavior == &"heavy" else 0.57
-	if offset.length() <= spec.reach + 0.32 and (offset.length_squared() < 0.16 or offset.normalized().dot(enemy.strike_direction) >= cutoff) and arena.line_clear(enemy.pos, hero.pos):
-		var event := combat.make_event(enemy, enemy.kind, &"physical", [&"attack", &"melee", &"physical"])
-		combat.publish(&"cast", event)
-		combat.damage(hero, spec.damage, event, Color("#ff7d77"))
-	var impact := enemy.pos + enemy.strike_direction * float(spec.reach) * 0.66
-	combat.spark(impact, 0.19, Color("#d18a68"), 0.21, 1.0 if spec.behavior == &"heavy" else 0.56)
+	enemy_ai.attack(enemy)
 
 func cast(skill: String, screen_direction: Vector2, mode: int) -> void:
 	if hero == null or not outcome.is_empty() or hud.modal_open():
@@ -373,14 +361,17 @@ func on_defeat(target: Actor, _event: Dictionary) -> void:
 		finish("dead")
 		return
 	living -= 1
-	kills += 1
+	enemy_ai.release_warning(target)
 	defeated[target] = 0.49
+	if target.summoned:
+		return
+	kills += 1
 	if stress_size != 0 or training != null:
 		return
 	var area := Arena.ROOM_NAMES.find(arena.room_name(target.pos.x))
 	var rank: StringName = target.stats.rank
-	var difficulty := 2 if rank == &"boss" else 1 if rank == &"elite" else 0
-	var roll := Loot.roll(gear_rng,target.kind,area,wave,difficulty,gear.pity,gear.unlocked)
+	var rank_bonus := 2 if rank == &"boss" else 1 if rank == &"elite" else 0
+	var roll := Loot.roll(gear_rng,target.kind,area,wave,rank_bonus,gear.pity,gear.unlocked,difficulty,target.affixes)
 	gear.pity = 0 if roll.get("rarity") in ["rare","unique"] else mini(Loot.PITY - 1, gear.pity + 1)
 	pity_dirty = true
 	match roll.kind:
@@ -476,12 +467,29 @@ func _process(delta: float) -> void:
 	var ground_center := Vector2(camera.position.x, camera.position.z - 18.4)
 	var visible_half_width := camera.size * 1152.0 / 648.0 * 0.5 + 2.3
 	var visible_half_depth := camera.size / sin(deg_to_rad(46.0)) * 0.5 + 3.0
+	hud.elite_labels.clear()
+	var elite_bars := 0
+	var animation_budget := 32 if combat.crowded and mixed_stress else 1000
 	for enemy in enemies:
 		var offset := enemy.pos - ground_center
 		var draw := absf(offset.x) <= visible_half_width and absf(offset.y) <= visible_half_depth
 		enemy.visible = draw
 		var detailed := draw and (combat.high_quality or enemy.pos.distance_squared_to(hero.pos) <= 81.0)
+		if combat.crowded and mixed_stress:
+			# Keep nearby/active enemies animated; far crowd members still move and warn,
+			# but don't evaluate every skeleton on every software-rendered frame.
+			detailed = detailed and (enemy == focused_enemy or enemy.windup>0.0 or (animation_budget>0 and enemy.pos.distance_squared_to(hero.pos)<100.0))
+			animation_budget -= int(detailed)
 		enemy.sync_view(delta, not enemy.steering.is_zero_approx() and enemy.windup <= 0, detailed)
+		if combat.crowded and enemy.vitality != null and not enemy.affixes.is_empty():
+			# The gold contact marker remains on every elite. Near/focused elites get
+			# full bars; cap redundant full-health bar geometry in dense crowds.
+			var relevant := enemy == focused_enemy or (elite_bars < 8 and enemy.pos.distance_squared_to(hero.pos)<81.0)
+			enemy.vitality.visible = relevant and detailed and enemy.alive
+			elite_bars += int(enemy.vitality.visible)
+		if detailed and enemy.alive and not enemy.elite_title.is_empty() and (enemy == focused_enemy or (hud.elite_labels.size() < 6 and enemy.pos.distance_squared_to(hero.pos)<100.0)):
+			var at := Vector3(enemy.pos.x,2.55*float(enemy.spec.size),enemy.pos.y)
+			hud.elite_labels.append({"point":camera.unproject_position(at),"name":enemy.elite_title,"affixes":enemy.affixes})
 	combat.animate(delta)
 	if stress_size == 0 and training == null and outcome.is_empty():
 		field.update(pickups,hero.pos,camera,gear.floor_filter,delta)
@@ -527,6 +535,34 @@ func update_camera(delta: float) -> void:
 func training_action(action: StringName, index: int) -> void:
 	if training == null or not outcome.is_empty():
 		return
+	if action == &"enemy_kind":
+		test_enemy = posmod(test_enemy+index,Catalog.ENEMY_ORDER.size())
+	elif action == &"enemy_affix":
+		test_affix = posmod(test_affix+2,EnemyRules.AFFIXES.size()+1)-1
+	elif action == &"enemy_affix_two":
+		test_affix_two = posmod(test_affix_two+2,EnemyRules.AFFIXES.size()+1)-1
+	elif action == &"enemy_difficulty":
+		test_difficulty = (test_difficulty+1)%3
+	elif action == &"enemy_spawn":
+		var id: String = Catalog.ENEMY_ORDER[test_enemy]
+		var chosen := selected_affixes()
+		start_run(-1)
+		test_live = true
+		var foe := create_enemy(id,Vector2(5.0,-1.7),chosen,test_difficulty)
+		foe.recovery = 1.25
+		if id == "bell_mender" or id == "shield_guard":
+			var partner := create_enemy("bone_archer" if id == "shield_guard" else "cinderling",Vector2(6.0,0.0),[],test_difficulty)
+			partner.health *= 0.45
+		arena.refresh_buckets(enemies)
+		refresh_hud()
+		publish_probe()
+		return
+	else:
+		pass
+	if action in [&"enemy_kind",&"enemy_affix",&"enemy_affix_two",&"enemy_difficulty"]:
+		refresh_hud()
+		publish_probe()
+		return
 	if action == &"group":
 		var enable := not training_group
 		start_run(-1)
@@ -548,6 +584,16 @@ func training_action(action: StringName, index: int) -> void:
 	refresh_hud()
 	publish_probe()
 
+func selected_affixes() -> Array:
+	var selected := []
+	var id: String = Catalog.ENEMY_ORDER[test_enemy]
+	for i in [test_affix,test_affix_two if test_difficulty == 2 else -1]:
+		if i >= 0:
+			var affix: String = EnemyRules.AFFIXES.keys()[i]
+			if EnemyRules.allowed(id,selected,affix):
+				selected.append(affix)
+	return selected
+
 func record_probe_event(kind: StringName, _event: Dictionary) -> void:
 	probe_events[kind] = probe_events.get(kind, 0) + 1
 
@@ -558,8 +604,18 @@ func refresh_hud() -> void:
 		hud.training_view.merge(combat.gem_diagnostics)
 		hud.training_view["builds"] = gems.slots().duplicate(true)
 		hud.training_view["group"] = training_group
+		hud.training_view["enemy_kind"] = Catalog.ENEMY_ORDER[test_enemy]
+		hud.training_view["enemy_affix"] = test_affix
+		hud.training_view["enemy_affix_two"] = test_affix_two
+		hud.training_view["enemy_difficulty"] = test_difficulty
+		hud.training_view["enemy_selected"] = selected_affixes()
+		hud.training_view["enemy_live"] = test_live
+		hud.training_view["enemy_ai"] = enemy_ai.diagnostics
 	hud.player_conditions = hero.conditions.duplicate()
 	hud.enemy_conditions = focused_enemy.conditions.duplicate() if is_instance_valid(focused_enemy) and focused_enemy.alive else {}
+	hud.focus_name = EnemyRules.label(focused_enemy.kind,focused_enemy.affixes,focused_enemy.ward_element) if is_instance_valid(focused_enemy) and focused_enemy.alive and focused_enemy.kind in Catalog.ENEMIES else ""
+	hud.focus_affixes = focused_enemy.affixes.duplicate() if not hud.focus_name.is_empty() else []
+	hud.active_difficulty = test_difficulty if training != null and test_live else difficulty
 	hud.update_status(arena.room_name(hero.pos.x), wave, living, embers, stress_size)
 	hud.update_diagnostics(Engine.get_frames_per_second(), living, combat.projectile_count(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 
@@ -575,4 +631,5 @@ func publish_probe() -> void:
 		"pending_loot":gear.pending,"owned_gems":gear.unlocked,"ember_wallet":gear.ember_total,"floor_filter":gear.floor_filter,
 		"bag_tab":hud.gear_panel.tab,"bag_sort":hud.gear_panel.sort_mode,"bag_filter":hud.gear_panel.rarity_filter,
 		"gem_feedback":hud.gem_feedback,"loot_icons":hud.gear_panel.icons.size(),"loot_labels":field.labels.size()})
+	state.merge({"difficulty":difficulty,"mixed_stress":mixed_stress,"enemy_ai":enemy_ai.diagnostics,"summons":enemy_ai.summon_total,"zones":enemy_ai.zones.size(),"affix_icons":hud.affix_icons.size(),"monster_types":enemies.filter(func(e): return e.alive).map(func(e): return e.kind),"elite_count":enemies.filter(func(e): return e.alive and not e.affixes.is_empty()).size()})
 	JavaScriptBridge.eval("window.__M01 = " + JSON.stringify(state))

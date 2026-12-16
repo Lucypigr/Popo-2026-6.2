@@ -1,0 +1,72 @@
+{
+  "bone_archer": {
+    "source": "skeletons",
+    "member": "KayKit-Character-Pack-Skeletons-1.0-main/addons/kaykit_character_pack_skeletons/Characters/gltf/Skeleton_Rogue.glb",
+    "sha256": "4003f2b77891bb56f7e0de7d555abcb497aebbcaee35b614211f16275f9ccae3",
+    "import_sha256": "dcb284d73a930e4a65742b5b7dff58a4f401338cefb20aa117754f78ad617843",
+    "clips": {
+      "Idle": "Idle",
+      "Running_B": "Run",
+      "2H_Ranged_Shoot": "Attack",
+      "Hit_A": "Hit",
+      "Death_A": "Death"
+    },
+    "excluded": []
+  },
+  "shield_guard": {
+    "source": "adventurers",
+    "member": "KayKit-Character-Pack-Adventures-1.0-main/addons/kaykit_character_pack_adventures/Characters/gltf/Knight.glb",
+    "sha256": "60428e3abc09ba83e595d256e3af8c5c976b46cdae599f0802fc82b4a3445168",
+    "import_sha256": "1edbef22daa16a398d4b6234511b003fe126ee9bd7065b39db5129125c9bd20e",
+    "clips": {
+      "Idle": "Idle",
+      "Walking_A": "Run",
+      "Block_Attack": "Attack",
+      "Hit_A": "Hit",
+      "Death_A": "Death"
+    },
+    "excluded": [
+      "1H_Sword_Offhand",
+      "Badge_Shield",
+      "Round_Shield",
+      "Spike_Shield",
+      "2H_Sword"
+    ]
+  },
+  "bell_mender": {
+    "source": "adventurers",
+    "member": "KayKit-Character-Pack-Adventures-1.0-main/addons/kaykit_character_pack_adventures/Characters/gltf/Mage.glb",
+    "sha256": "cf898585da33fab50c724d31605fb931eb2912e6d2280092141e98ca81ad507d",
+    "import_sha256": "0c85e334089ed5744cf4192d6433ee64832f9c4992005237d884f89706e378ae",
+    "clips": {
+      "Idle": "Idle",
+      "Walking_A": "Run",
+      "Spellcast_Long": "Attack",
+      "Hit_A": "Hit",
+      "Death_A": "Death"
+    },
+    "excluded": [
+      "Spellbook",
+      "Spellbook_open",
+      "1H_Wand"
+    ]
+  },
+  "rift_assassin": {
+    "source": "adventurers",
+    "member": "KayKit-Character-Pack-Adventures-1.0-main/addons/kaykit_character_pack_adventures/Characters/gltf/Rogue_Hooded.glb",
+    "sha256": "93e6e25213009952276d9cf34f5d96a243767334c66f280db0433ddfabb91545",
+    "import_sha256": "254d7f35ff07655a8613198436afd499c62ec95ca3a92c61a755e7ef62f569a5",
+    "clips": {
+      "Idle": "Idle",
+      "Running_B": "Run",
+      "Dualwield_Melee_Attack_Stab": "Attack",
+      "Hit_A": "Hit",
+      "Death_A": "Death"
+    },
+    "excluded": [
+      "1H_Crossbow",
+      "2H_Crossbow",
+      "Throwable"
+    ]
+  }
+}

@@ -289,7 +289,12 @@ func execute_skill(spec: Dictionary, direction: Vector2, manual: bool, event: Di
 func radial(center: Vector2, radius: float, power: float, event: Dictionary, color: Color, style: StringName) -> void:
 	for target: Node3D in arena.nearby(center,radius):
 		if arena.line_clear(center,target.pos):
-			damage(target,power,event,color)
+			if target.kind == "shield_guard":
+				var impact := event.duplicate()
+				impact["impact_origin"] = center
+				damage(target,power,impact,color)
+			else:
+				damage(target,power,event,color)
 	var derived := style in [&"burst",&"aftershock",&"disaster"]
 	if crowded and derived:
 		if gem_shape_fx <= 0:
@@ -387,7 +392,12 @@ func chain(spec: Dictionary, direction: Vector2, manual: bool, event: Dictionary
 		var pivot := (point + target_point) * 0.5 + point.direction_to(target_point).orthogonal() * (0.25 if jump % 2 == 0 else -0.25)
 		beam(point, pivot, 1.02, spec.color, 0.26, 0.16)
 		beam(pivot, target_point, 1.02, spec.color, 0.26, 0.16)
-		damage(target, power, event, spec.color)
+		if target.kind == "shield_guard":
+			var impact := event.duplicate()
+			impact["impact_origin"] = point
+			damage(target,power,impact,spec.color)
+		else:
+			damage(target,power,event,spec.color)
 		point = target_point
 		power *= spec.decay
 
@@ -410,10 +420,12 @@ func nearest(origin: Vector2, reach: float, visited: Dictionary, direction: Vect
 func enemy_shot(from: Vector2, direction: Vector2, power: float, id: String, source: Actor = null) -> void:
 	var slot := find_bolt()
 	if slot >= 0:
-		var event := make_event(source, id, &"poison", [&"spell", &"projectile", &"poison"])
-		event["ailments"] = [&"poison"]
+		var arrow := id == "bone_archer"
+		var element: StringName = &"physical" if arrow else &"lightning" if id == "bell_mender" else &"poison"
+		var event := make_event(source,id,element,[&"attack" if arrow else &"spell",&"projectile",element])
+		event["ailments"] = [] if arrow else [&"shock"] if element == &"lightning" else [&"poison"]
 		publish(&"cast", event)
-		launch(slot, from, direction, 9.5, 12.3, power, Color("#b5d46d"), false, event)
+		launch(slot,from,direction,14.5 if arrow else 9.5,13.0 if arrow else 12.3,power,Color("#f1d5a1") if arrow else Color("#ecd17f") if element == &"lightning" else Color("#b5d46d"),false,event)
 
 func find_bolt() -> int:
 	for index in bolts.size():
@@ -428,11 +440,11 @@ func launch(index: int, start: Vector2, direction: Vector2, speed: float, reach:
 	bolt["pierce"] = int(event.get("gem",{}).get("pierce",0)) if friendly else 0
 	bolt["chains"] = int(event.get("gem",{}).get("chain",0)) if friendly else 0
 	bolt["chain_depth"] = int(event.depth)
-	bolt.node.mesh = art.shape("spire" if event.skill == "corrosion_spear" else "orb")
+	bolt.node.mesh = art.shape("spire" if event.skill in ["corrosion_spear","bone_archer"] else "orb")
 	bolt.node.material_override = art.material(color, true)
-	bolt.node.scale = Vector3(0.19,1.16,0.19) if event.skill == "corrosion_spear" else Vector3(0.39, 0.29, 0.68) if friendly else Vector3(0.37, 0.35, 0.45)
+	bolt.node.scale = Vector3(0.19,1.16,0.19) if event.skill in ["corrosion_spear","bone_archer"] else Vector3(0.39, 0.29, 0.68) if friendly else Vector3(0.37, 0.35, 0.45)
 	bolt.node.position = Vector3(start.x, 0.82, start.y)
-	bolt.node.rotation = Vector3(PI/2 if event.skill == "corrosion_spear" else 0.0,atan2(direction.x,direction.y),0.0)
+	bolt.node.rotation = Vector3(PI/2 if event.skill in ["corrosion_spear","bone_archer"] else 0.0,atan2(direction.x,direction.y),0.0)
 	bolt.node.show()
 
 func tick(delta: float) -> void:
@@ -482,7 +494,11 @@ func tick(delta: float) -> void:
 						target = actor
 			if target != null:
 				bolt.visited[target.get_instance_id()] = true
-				damage(target, bolt.power, bolt.event, bolt.color)
+				var hit_event: Dictionary = bolt.event
+				if target.kind == "shield_guard" and bolt.friendly:
+					hit_event = bolt.event.duplicate()
+					hit_event["impact_origin"] = previous
+				damage(target, bolt.power, hit_event, bolt.color)
 				if bolt.pierce > 0:
 					bolt.pierce -= 1
 				elif bolt.chains > 0 and bolt.friendly:
@@ -560,6 +576,19 @@ func resolve_damage(target: Actor, packet: Dictionary, event: Dictionary, color:
 	var offense: Dictionary = event.get("offense", {})
 	var rolls := Vector3.ONE if dot else Vector3(rng.randf(), rng.randf(), rng.randf())
 	var result := Rules.resolve(packet, offense, target.stats, dot, rolls, target.exposure)
+	# Directional guard uses the projectile/cast impact origin, not the player's later position.
+	if target.kind == "shield_guard" and not dot and not result.evaded and not target.conditions.has(&"freeze") and result.amount > 0.0:
+		var source: Variant = event.get("source")
+		var origin: Vector2 = event.get("impact_origin",event.get("origin",source.pos if is_instance_valid(source) else target.pos))
+		var direction := target.pos.direction_to(origin)
+		if not direction.is_zero_approx():
+			var front := direction.dot(target.facing) >= 0.45
+			var scale := 0.46 if front else 1.18
+			result.amount = roundf(result.amount*scale)
+			for kind in result.damage:
+				result.damage[kind] *= scale
+			if front:
+				result.blocked = true
 	var absorbed := minf(target.shield, result.amount)
 	target.shield -= absorbed
 	var remaining := float(result.amount) - absorbed
@@ -652,6 +681,7 @@ func expire_ailment(target: Actor, id: StringName) -> void:
 
 func present_hit(target: Actor, result: Dictionary, color: Color) -> void:
 	target.flash = 0.105
+	target.hurt_time = 0.28
 	var cue: StringName = &"block" if result.blocked else &"critical" if result.critical else &"hit"
 	if target == hero or (target.pos.distance_squared_to(hero.pos) < 144.0 and (high_quality or cue != &"hit")):
 		media.play(cue)

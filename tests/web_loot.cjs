@@ -8,7 +8,7 @@ const read = page => page.evaluate(() => window.__M01);
 async function openPage(page) {
   await page.goto(origin + "?probe=1", { waitUntil: "domcontentloaded" });
   await check(page, () => window.__M01?.outcome === "ready");
-  assert.equal((await read(page)).version, "0.5.0");
+  assert.equal((await read(page)).version, process.env.POPO_WEB_VERSION || "0.5.0");
 }
 
 async function verifyUpgrade(browser, legacy) {

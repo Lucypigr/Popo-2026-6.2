@@ -38,6 +38,8 @@ func _ready() -> void:
 			clips[StringName(id)] = load(path)
 	for id in ["pickup", "rare_drop", "unique_drop"]:
 		clips[StringName(id)] = load("res://assets/loot/audio/" + id + ".wav")
+	for id in ["enemy_warning","enemy_bell","enemy_dash"]:
+		clips[StringName(id)] = load("res://assets/enemies/audio/"+id+".wav")
 	for i in MAX_VOICES:
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)

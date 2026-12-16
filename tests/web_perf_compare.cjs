@@ -6,9 +6,9 @@ const median=xs=>{const x=[...xs].sort((a,b)=>a-b);return (x[Math.floor((x.lengt
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.POPO_CHROMIUM||undefined,args:["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage"]});
  try {
- for(const n of [25,50,100]){
+ for(const n of (process.env.POPO_PERF_COUNTS||"25,50,100").split(",").map(Number)){
   // Compare adjacent runs on the same host. A distinct context ensures empty baseline saves.
-  for(const mode of (process.env.POPO_PERF_LINKED==="0"?["m02","m03"]:["m02","m03","linked"])){
+  for(const mode of (process.env.POPO_PERF_MODES?process.env.POPO_PERF_MODES.split(","):process.env.POPO_PERF_MIXED==="1"?["m02","m03","mixed"]:process.env.POPO_PERF_LINKED==="0"?["m02","m03"]:["m02","m03","linked"])){
    const ctx=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1});
    const p=await ctx.newPage(), errors=[];
    p.on("pageerror",e=>errors.push(e.message));p.on("console",e=>{if(/SCRIPT ERROR|RuntimeError/.test(e.text()))errors.push(e.text())});
@@ -25,7 +25,7 @@ const median=xs=>{const x=[...xs].sort((a,b)=>a-b);return (x[Math.floor((x.lengt
     await tap(480,244);await tap(650,490);await wait(()=>window.__M01.gems[0].supports[2]==="burst");
     await tap(1040,58);await wait(()=>!window.__M01.gem_open);
    }
-   await tap(1070,42);await tap(({25:884,50:975,100:1070})[n],138);await wait(num=>window.__M01.mode===num&&window.__M01.outcome==="",n);
+   await tap(1070,42);if(mode==="mixed") await tap(980,359);await tap(({25:884,50:975,100:1070})[n],138);await wait(num=>window.__M01.mode===num&&window.__M01.outcome==="",n);
    const until=Date.now()+10000;
    while(Date.now()<until){await tap(974,571);await p.waitForTimeout(1000);}
    await wait(()=>window.__M01.samples.length>=6);

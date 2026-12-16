@@ -8,8 +8,11 @@ signal training_action(action: StringName, index: int)
 signal gems_changed
 signal gear_requested(id: int)
 signal redeem_requested(id: int)
+signal difficulty_changed(index: int)
+signal mixed_changed(enabled: bool)
 
 enum { AUTO, MOUSE, TOUCH }
+const EnemyRules = preload("res://game/enemy_rules.gd")
 const Catalog = preload("res://game/catalog.gd")
 const Gems = preload("res://game/gems.gd")
 const Media = preload("res://game/battle_media.gd")
@@ -60,6 +63,22 @@ const TRAIN_CONTROLS := [
 const FONT_PATH := "res://assets/fonts/Interface.otf"
 const TITLE_PATH := "res://assets/fonts/Title.otf"
 
+const DIFF_BUTTONS := [Rect2(845,300,80,36),Rect2(937,300,80,36),Rect2(1029,300,80,36)]
+const MIX_BUTTON := Rect2(845,342,264,34)
+const ENEMY_PANEL := Rect2(830,100,294,284)
+const ENEMY_KIND_PREV := Rect2(842,139,42,36)
+const ENEMY_KIND_NEXT := Rect2(1070,139,42,36)
+const ENEMY_AFFIX := Rect2(842,184,270,36)
+const ENEMY_AFFIX_TWO := Rect2(842,225,270,36)
+const ENEMY_DIFF := Rect2(842,267,270,36)
+const ENEMY_SPAWN := Rect2(842,331,270,40)
+var difficulty_choice := 0
+var active_difficulty := 0
+var mixed_choice := false
+var affix_icons: Dictionary = {}
+var focus_name := ""
+var focus_affixes: Array = []
+var elite_labels: Array[Dictionary] = []
 var gear_panel := GearPanel.new()
 var floor_labels: Array[Dictionary] = []
 var legendary_name := ""
@@ -129,6 +148,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	combat_icons = Media.load_icons()
+	for id in EnemyRules.AFFIXES:
+		affix_icons[id] = load("res://assets/enemies/icons/"+id+".svg")
 	for id in Gems.ACTIVE + Gems.SUPPORT.keys():
 		var path := "res://assets/gems/icons/%s.svg" % id
 		if ResourceLoader.exists(path):
@@ -409,8 +430,21 @@ func interface_press(point: Vector2, mouse: bool) -> bool:
 		if TEST_BUTTON.has_point(point):
 			restart_requested.emit(-1)
 			return true
-		if Rect2(830, 75, 294, 218).has_point(point):
+		for i in DIFF_BUTTONS.size():
+			if DIFF_BUTTONS[i].has_point(point):
+				difficulty_changed.emit(i)
+				return true
+		if MIX_BUTTON.has_point(point):
+			mixed_changed.emit(not mixed_choice)
 			return true
+		if Rect2(830, 75, 294, 306).has_point(point):
+			return true
+	if not training_view.is_empty() and not lab_open and ENEMY_PANEL.has_point(point):
+		for entry in [[ENEMY_KIND_PREV,&"enemy_kind",-1],[ENEMY_KIND_NEXT,&"enemy_kind",1],[ENEMY_AFFIX,&"enemy_affix",0],[ENEMY_AFFIX_TWO,&"enemy_affix_two",0],[ENEMY_DIFF,&"enemy_difficulty",0],[ENEMY_SPAWN,&"enemy_spawn",0]]:
+			if entry[0].has_point(point):
+				training_action.emit(entry[1],entry[2])
+				break
+		return true
 	if not training_view.is_empty() and GROUP_BUTTON.has_point(point):
 		training_action.emit(&"group",0)
 		return true
@@ -479,12 +513,22 @@ func _draw() -> void:
 	if typeface == null:
 		return
 	shade_edge()
+	if result.is_empty() and not modal_open():
+		draw_elite_labels()
 	draw_header()
 	draw_vitals()
 	draw_conditions(player_conditions, Vector2(367, 523), "自身")
-	draw_conditions(enemy_conditions, Vector2(470, 68), "目標")
+	draw_conditions(enemy_conditions, Vector2(690,68) if not focus_name.is_empty() else Vector2(470,68), "目標")
+	if not focus_name.is_empty() and not modal_open():
+		var target_rect := Rect2(295,65,390,28)
+		panel(target_rect,PANEL,GOLD if not focus_affixes.is_empty() else EDGE)
+		centered(focus_name,Vector2(502+12*focus_affixes.size(),85),15,IVORY)
+		for i in focus_affixes.size():
+			draw_texture_rect(affix_icons[focus_affixes[i]],Rect2(301+i*24,69,20,20),false,EnemyRules.AFFIXES[focus_affixes[i]].color)
 	if not training_view.is_empty():
 		draw_training()
+		if not lab_open:
+			draw_enemy_lab()
 	if not mouse_mode:
 		draw_joystick()
 	for index in ATTACK_POINTS.size():
@@ -531,7 +575,7 @@ func draw_header() -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(51, 40), Vector2(60, 55), Vector2(51, 70), Vector2(42, 55)]), GOLD)
 	draw_circle(Vector2(51, 55), 3.5, Color("#533140"))
 	write("餘燼地窖", Vector2(77, 56), 26, IVORY, title_face)
-	write(room, Vector2(78, 77), 12, MUTE)
+	write(room+" · "+EnemyRules.NAMES[active_difficulty], Vector2(78, 77), 12, MUTE)
 	panel(Rect2(465, 23, 222, 41), PANEL, EDGE)
 	var activity := "敵群 %d / 3    ·    剩餘 %d" % [wave, living] if stress == 0 else "壓力測試    ·    剩餘 %d" % living
 	centered(activity if training_view.is_empty() else "木樁 · 戰鬥測試場", Vector2(576, 49), 16, IVORY)
@@ -635,7 +679,7 @@ func draw_icon(index: int, point: Vector2, tint: Color) -> void:
 			draw_colored_polygon(PackedVector2Array([point + Vector2(1, -14), point + Vector2(-9, 1), point + Vector2(-1, 0), point + Vector2(-5, 13), point + Vector2(11, -5), point + Vector2(3, -3)]), tint)
 
 func draw_lab() -> void:
-	panel(Rect2(830, 75, 294, 218), PANEL, GOLD)
+	panel(Rect2(830, 75, 294, 306), PANEL, GOLD)
 	write("同場敵群", Vector2(846, 108), 16, IVORY, title_face)
 	for i in BENCH_BUTTONS.size():
 		var count: int = [25, 50, 100][i]
@@ -644,6 +688,35 @@ func draw_lab() -> void:
 	button(TEST_BUTTON, "戰鬥測試場", not training_view.is_empty())
 	write("%d FPS    ·    投射物 %d    ·    Draw %d" % [fps, bullets, draws], Vector2(844, 255), 13, IVORY)
 	write("CPU %.1f ms    ·    GPU 無計時" % cpu, Vector2(844, 276), 12, MUTE)
+	for i in DIFF_BUTTONS.size():
+		button(DIFF_BUTTONS[i],EnemyRules.NAMES[i],difficulty_choice==i)
+	button(MIX_BUTTON,"混合菁英：開" if mixed_choice else "混合菁英：關",mixed_choice)
+
+func draw_enemy_lab() -> void:
+	panel(ENEMY_PANEL,PANEL,GOLD)
+	write("怪物實戰測試",Vector2(844,125),17,IVORY,title_face)
+	button(ENEMY_KIND_PREV,"<",false)
+	button(ENEMY_KIND_NEXT,">",false)
+	var kind: String = training_view.get("enemy_kind","cinderling")
+	centered(Catalog.ENEMIES[kind].label,Vector2(977,163),16,IVORY)
+	var selection: Array = training_view.get("enemy_selected",[])
+	var tier: int = training_view.get("enemy_difficulty",0)
+	for i in 2:
+		var rect: Rect2 = ENEMY_AFFIX if i == 0 else ENEMY_AFFIX_TWO
+		var index: int = training_view.get("enemy_affix" if i==0 else "enemy_affix_two",-1)
+		var id: String = EnemyRules.AFFIXES.keys()[index] if index>=0 else ""
+		var label: String = "無詞綴" if id.is_empty() else EnemyRules.AFFIXES[id].label
+		var enabled := not id.is_empty() and id in selection and (i==0 or tier==2 and index!=int(training_view.get("enemy_affix",-1)))
+		if i==1 and tier<2:
+			label = "第二詞綴：絕境限定"
+		elif not id.is_empty() and not enabled:
+			label += "（不相容）"
+		button(rect,label,enabled)
+		if not id.is_empty():
+			draw_texture_rect(affix_icons[id],Rect2(rect.position+Vector2(7,7),Vector2(21,21)),false,EnemyRules.AFFIXES[id].color)
+	button(ENEMY_DIFF,"難度 · "+EnemyRules.NAMES[tier],false)
+	centered("安全測試 · 不掉獎勵",Vector2(977,322),13,MUTE)
+	button(ENEMY_SPAWN,"生成怪物／重新測試",training_view.get("enemy_live",false))
 
 func ailment_button(index: int) -> Rect2:
 	return Rect2(39 + index * 54, 230, 50, 35)
@@ -689,6 +762,21 @@ func draw_training() -> void:
 		var tint: Color = [Color("#efcead"), Color("#f8865c"), Color("#96d8e7"), Color("#edc975"), Color("#b0db73")][i]
 		draw_combat_icon(Media.icon_key(kind), Rect2(at, Vector2(19, 19)), tint)
 		write(str(roundi(training_view.types.get(kind, 0.0))), at + Vector2(20, 15), 10, IVORY)
+
+func draw_elite_labels() -> void:
+	var placed: Array[Rect2] = []
+	for item in elite_labels:
+		var font_size := 17
+		var width: float = typeface.get_string_size(item.name,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x+25.0*item.affixes.size()+12.0
+		var area := Rect2(item.point-Vector2(width*0.5,28.0),Vector2(width,25))
+		if not Rect2(25,95,1100,400).encloses(area) or placed.any(func(other: Rect2) -> bool: return other.grow(2).intersects(area)):
+			continue
+		placed.append(area)
+		panel(area,Color("#251c21ef"),GOLD)
+		for i in item.affixes.size():
+			var id: String = item.affixes[i]
+			draw_texture_rect(affix_icons[id],Rect2(area.position+Vector2(5+i*25,3),Vector2(19,19)),false,EnemyRules.AFFIXES[id].color)
+		write(item.name,area.position+Vector2(6+25*item.affixes.size(),19),font_size,IVORY)
 
 func draw_floor_labels() -> void:
 	var placed: Array[Rect2] = []

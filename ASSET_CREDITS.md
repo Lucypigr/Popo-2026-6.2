@@ -43,3 +43,10 @@ Quaternius 兩項來源的公開下載端回傳配額錯誤，M01 實際匯入 K
 - 四種稀有度外框、地面掉落模型及光柱由專案生成，沿用既有共用網格與材質。主角的 KayKit 模型延續 M04。
 - 拾取、稀有、傳奇三段提示音由 `tools/make_m05_audio.py` 原創合成，無第三方取樣，使用既有六路聲音池。M03 寶石圖示沿用其授權。
 - Noto Sans CJK TC／Noto Serif CJK TC 延續 SIL OFL 1.1，加入本次介面字形。
+
+## M06 怪物與菁英素材
+
+- 新增四個實際匯入的 KayKit CC0 GLB：[Skeletons](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0) 的 Skeleton Rogue（骸骨弓手，原創短弓），[Adventurers](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0) 的 Knight（不死盾衛，長方盾與單手劍裝配）、Mage（破鐘術士，法杖）與 Rogue Hooded（裂影刺客，雙匕首）。原作者 Kay Lousberg，CC0，沿用已存授權檔。上游封存經 M01 同一 SHA-256、大小及成員檢查；原始成員、處理後模型雜湊、每個模型五段 Idle／Run／Attack／Hit／Death 做法見 `tools/m06_model_sources.json` 與 `tools/fetch_m06_art.py`。
+- 墓穴毒獸為專案原創四足低多邊形造型（毒囊、顎、四條腿、獠牙），有專屬 Idle／Run／Attack／Hit／Death 程序動畫；不是既有模型換色。Quaternius [Ultimate Monsters](https://quaternius.com/packs/ultimatemonsters.html) 的 CC0 上游導向 Google Drive 資料夾，未取得可確定單一成員與雜湊的下載，未引入任何 Quaternius 檔案。四個 KayKit 角色及毒獸為 M06 可玩原型素材，M14 仍可替換為正式美術。
+- 八個詞綴 SVG 圖示、警示線／固定區域及毒霧模型、三種警示／鐘聲／突進 WAV 皆為專案原創（圖示與合成音效可由 `tools/make_m06_media.py` 重建）。原 Kenney 命中音效、既有六路聲音池沿用。
+- Noto Sans／Serif CJK TC（SIL OFL 1.1）保留原有字形並納入 M06 介面。

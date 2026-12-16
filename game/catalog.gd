@@ -15,10 +15,16 @@ const SKILLS := {
 }
 
 const ENEMIES := {
-	"cinderling": {"behavior": &"chase", "health": 62.0, "stats": {&"resist_fire": 0.12}, "speed": 3.9, "damage": 10.0, "reach": 1.35, "prep": 0.26, "recover": 0.62, "color": Color("#b48256"), "size": 0.88},
-	"hexdrifter": {"behavior": &"ranged", "health": 47.0, "stats": {&"resist_poison": 0.28}, "speed": 3.1, "damage": 13.0, "reach": 8.4, "prep": 0.55, "recover": 1.18, "color": Color("#8f76b4"), "size": 0.92},
-	"cryptmaul": {"behavior": &"heavy", "health": 130.0, "rank": &"elite", "stats": {&"armor": 5.0}, "speed": 2.0, "damage": 28.0, "reach": 2.4, "prep": 0.86, "recover": 1.0, "color": Color("#93756c"), "size": 1.32},
+	"cinderling": {"label":"餘燼骸兵", "behavior": &"chase", "health": 62.0, "stats": {&"resist_fire": 0.12}, "speed": 3.9, "damage": 10.0, "reach": 1.35, "prep": 0.26, "recover": 0.62, "color": Color("#b48256"), "size": 0.88},
+	"hexdrifter": {"label":"幽魂術士", "behavior": &"ranged", "health": 47.0, "stats": {&"resist_poison": 0.28}, "speed": 3.1, "damage": 13.0, "reach": 8.4, "prep": 0.55, "recover": 1.18, "color": Color("#8f76b4"), "size": 0.92},
+	"cryptmaul": {"label":"地窖重衛", "behavior": &"heavy", "health": 130.0, "rank": &"elite", "stats": {&"armor": 5.0}, "speed": 2.0, "damage": 28.0, "reach": 2.4, "prep": 0.86, "recover": 1.0, "color": Color("#93756c"), "size": 1.32},
+	"bone_archer": {"label":"骸骨弓手", "behavior":&"archer", "health":52.0,"stats":{&"resist_cold":0.18,&"resist_fire":-0.18},"speed":3.4,"damage":14.0,"reach":10.2,"prep":0.72,"recover":1.45,"color":Color("#e2c499"),"size":0.95},
+	"shield_guard": {"label":"不死盾衛","behavior":&"guard","health":101.0,"stats":{&"armor":14.0,&"resist_lightning":-0.23},"speed":2.45,"damage":19.0,"reach":2.1,"prep":0.62,"recover":1.05,"color":Color("#95a4b5"),"size":1.12},
+	"grave_beast": {"label":"墓穴毒獸","behavior":&"beast","health":80.0,"stats":{&"resist_poison":0.42,&"resist_cold":-0.22},"speed":3.65,"damage":14.0,"reach":2.7,"prep":0.70,"recover":1.55,"color":Color("#b0c875"),"size":1.07},
+	"bell_mender": {"label":"破鐘術士","behavior":&"support","health":54.0,"stats":{&"resist_lightning":0.24,&"resist_fire":-0.20},"speed":2.8,"damage":10.0,"reach":7.5,"prep":0.85,"recover":2.4,"color":Color("#e5bd70"),"size":0.93},
+	"rift_assassin": {"label":"裂影刺客","behavior":&"assassin","health":60.0,"stats":{&"resist_cold":-0.25,&"resist_poison":0.17},"speed":4.15,"damage":22.0,"reach":6.2,"prep":0.85,"recover":1.55,"color":Color("#c5a4f2"),"size":0.90},
 }
 
 const SKILL_ORDER := ["ash_strike", "soul_ember", "rime_edge", "vault_thunder"]
-const ENEMY_ORDER := ["cinderling", "hexdrifter", "cryptmaul"]
+const LEGACY_ENEMIES := ["cinderling", "hexdrifter", "cryptmaul"]
+const ENEMY_ORDER := LEGACY_ENEMIES + ["bone_archer", "shield_guard", "grave_beast", "bell_mender", "rift_assassin"]

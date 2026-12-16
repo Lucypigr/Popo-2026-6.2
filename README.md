@@ -1,6 +1,6 @@
 # 餘燼地窖
 
-原創暗黑奇幻 ARPG。《餘燼地窖》是 M01 原型的暫定名稱。v0.5.0 可探索三個連通戰鬥區，打完三波敵人並收集裝備、餘燼與治療掉落。
+原創暗黑奇幻 ARPG。《餘燼地窖》是 M01 原型的暫定名稱。v0.6.0 可探索三個連通戰鬥區，打完三波敵人並收集裝備、餘燼與治療掉落。
 
 | 平台 | 操作 |
 | --- | --- |
@@ -50,3 +50,10 @@ Godot 回歸另執行 `godot --headless --script tests/m02.gd`。Web 匯出啟�
 正常冒險走近即可拾取。背包滿時裝備會保留在地上。打完、倒下或重整頁面後，可用「整理戰利品」取回待領道具。背包內「地面標示」可切換顯示全部、魔法以上或稀有以上。所有權、鎖定、餘燼與待領保存在本機。
 
 新增驗證可執行 `godot --headless --script tests/m05.gd` 與 `node tests/web_loot.cjs`，以及立即重整與待領驗證 `node tests/web_loot_floor.cjs`。若同一 HTTP origin 另有 M04 網頁匯出，設定 `POPO_LEGACY_URL` 可在瀏覽器以實際 M04 存檔驗證升級。
+
+
+## M06 怪物與菁英
+
+右上角「效能測試」選擇初探／深窟／絕境，再按「返回冒險」開始該難度。開啟混合菁英後選 25／50／100 進入新敵群的壓力測試；關閉時保留 M05 三怪基準。戰鬥測試場右側可切換八種怪物、詞綴與難度，按生成怪物開始實戰；測試場及召援不掉正式戰利品。絕境才開放第二個相容詞綴。
+
+Godot `tests/m06.gd` 驗證行為、詞綴、掉寶、限制及入口；`tests/m06_perf.gd` 為無渲染的固定步數 CPU 計時（非 Web FPS）；Web `tests/web_enemies.cjs` 驗證真實觸控操作和 M05 v2 存檔接續。使用 `POPO_PERF_MIXED=1 POPO_BASELINE_VERSION=0.5.0 POPO_WEB_VERSION=0.6.0 node tests/web_perf_compare.cjs` 對照 M05 正式資源、M06 普通及混合菁英。

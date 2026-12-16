@@ -25,4 +25,5 @@ Chrome 159／Linux、ANGLE SwiftShader 軟體渲染、裝置比例 1。每組跳
 ### GitHub Actions 驗證
 
 - 程式候選版 [d2b570d](https://github.com/Lucypigr/Popo-2026-6.2/commit/d2b570dbcc189582c6d2d86ea3c9e02cc462ebea) 的 [Godot Web 工作流程](https://github.com/Lucypigr/Popo-2026-6.2/actions/runs/49652600887) 通過 47 項回歸、Web 匯出與成品上傳。
-- 同一次流程的 Pages 部署回傳 404，GitHub 日誌指出需啟用 Pages。啟用後應執行 Godot Web，並從正式入口核對 `version.txt` 與執行該流程的 commit 一致。
+- 同一次流程的 Pages 部署回傳 404，GitHub 日誌指出需啟用 Pages。
+- 2026-12-16 啟用 Pages 後，重跑部署工作成功。[正式站](https://lucypigr.github.io/Popo-2026-6.2/) 的 `version.txt` 回傳 `d2b570dbcc189582c6d2d86ea3c9e02cc462ebea`。首頁、JavaScript、WASM、PCK 均回傳 HTTP 200。使用正式站下載的檔案驗證橫向觸控入口，第一波正常載入 12 隻敵人。

@@ -40,7 +40,7 @@ const state = p => p.evaluate(() => window.__M01);
     });
     await page.goto(origin + "?probe=1", { waitUntil: "domcontentloaded" });
     await check(page, () => window.__M01?.outcome === "ready" && document.querySelector("#loading").hidden);
-    assert.equal((await state(page)).version, process.env.POPO_WEB_VERSION || "0.4.0");
+    assert.equal((await state(page)).version, process.env.POPO_WEB_VERSION || "0.5.0");
     const box = await page.locator("canvas").boundingBox();
     const scale = Math.min(box.width / 1152, box.height / 648);
     const tap = async (x, y) => page.touchscreen.tap(box.x + (box.width - 1152 * scale) / 2 + x * scale,

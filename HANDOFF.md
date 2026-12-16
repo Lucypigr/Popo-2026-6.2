@@ -1,8 +1,7 @@
-# M04 交接
+# M05 交接
 
-- 《餘燼地窖》v0.4.0 使用 Godot 4.7.2 stable、GDScript、Compatibility、手機橫向、GitHub Pages 單執行緒 Web。玩家在上方「裝備」或 I 開啟灰鐵裝備櫃，點道具比較、穿戴、卸下或確認丟棄。M03 寶石構築台和三組預設沿用。
-- 裝備有五欄、10 基底、4 稀有度、22 三階詞綴與 3 傳奇。初次可選四件普通裝備。每波擊殺第 3 與第 8 隻會掉落裝備，走近拾取；第三波第 8 隻保底稀有。訓練、壓力模式無裝備掉落。
-- 定義與詞綴區間在 `game/gear_catalog.gd`，擲點、持久化、裝備彙總在 `game/gear.gd`，行動端介面在 `game/gear_panel.gd`。透過 Dungeon → CombatStats 既有 `equipment` 修飾讀取裝備，資源上限提高不補充當前值。
-- 裝備和寶石分別保存在 `user://equipment_v1.json` 與 `user://gem_builds_v1.json`。裝備有上一代備份，存檔驗證 ID、階級、稀有度、詞綴區間及槽位。沿用既有玩家模型；目前使用 30 格裝備櫃和走近拾取。
-- Godot 76／109／93／71 項回歸通過，共 349 項。橫向 Chromium 及桌面完整回歸通過。GitHub Pages 正式站 SHA 為 `69ee0d3`，正式資源複驗火魂彈 45 → 53 且重整保留穿戴，詳見 docs/DEVLOG.md。iPhone 實機待驗證。尚未確認本專案 Notion 頁。
-- 下一階段 M05：擴充掉寶表、背包、拾取與正式裝備－寶石介面。沿用 gear ID、槽位、三組寶石預設與兩份既有存檔 schema；可將目前的擊殺里程碑換成按敵人和區域組成的掉寶表。
+- 《餘燼地窖》v0.5.0 使用 Godot 4.7.2、Compatibility、橫向手機與單執行緒 Web。正常冒險走近拾取。上方「背包」或 I 有 48 格與五個裝備部位，可穿戴、比較、收藏、鎖定與回收。寶石收藏、構築台與待領共用管理入口。
+- 加權表見 `game/loot_table.gd`，保底第 17 次，只有第三波可掉傳奇。新玩家有 6 顆起始寶石，其餘靠掉落；同種重複轉為 3 餘燼。測試場和壓力模式不掉正式獎勵。圖示來源看 ASSET_CREDITS.md。
+- `game/gear.gd` 的 `equipment_v2.json` 保存裝備、收藏解鎖、餘燼及待領，`game/gems.gd` 的 `gem_builds_v2.json` 保存三組構築。舊存檔及其備份保留，20 顆寶石與舊構築完整遷移。地面裝備與寶石先建立可恢復待領，單筆領取及退還驗收見 `tests/m05.gd`。
+- 原 349 項及新增 62 項 Godot 檢查通過。正式部署、Web 及效能結果見 docs/DEVLOG.md。iPhone 真機尚待驗證，未找到對應 Notion 專案頁。
+- M06 從 `game/catalog.gd`、`game/dungeon.gd` 的 AI、rank 和首領／菁英掉寶權重接續。沿用既有技能和裝備 ID、五部位、三套預設及 v2 待領 schema。

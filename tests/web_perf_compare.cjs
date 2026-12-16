@@ -1,20 +1,21 @@
 const assert=require("node:assert/strict");
 const {chromium}=require("playwright");
 const origins={m02:process.env.POPO_BASELINE_URL||"http://127.0.0.1:8775/",m03:process.env.POPO_WEB_URL||"http://127.0.0.1:8774/"};
+const versions={baseline:process.env.POPO_BASELINE_VERSION||"0.2.0",candidate:process.env.POPO_WEB_VERSION||"0.3.0"};
 const median=xs=>{const x=[...xs].sort((a,b)=>a-b);return (x[Math.floor((x.length-1)/2)]+x[Math.floor(x.length/2)])/2};
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.POPO_CHROMIUM||undefined,args:["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage"]});
  try {
  for(const n of [25,50,100]){
   // Compare adjacent runs on the same host. A distinct context ensures empty baseline saves.
-  for(const mode of ["m02","m03","linked"]){
+  for(const mode of (process.env.POPO_PERF_LINKED==="0"?["m02","m03"]:["m02","m03","linked"])){
    const ctx=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1});
    const p=await ctx.newPage(), errors=[];
    p.on("pageerror",e=>errors.push(e.message));p.on("console",e=>{if(/SCRIPT ERROR|RuntimeError/.test(e.text()))errors.push(e.text())});
    await p.goto(origins[mode==="m02"?"m02":"m03"]+"?probe=1",{waitUntil:"domcontentloaded"});
    const wait=(f,a)=>p.waitForFunction(f,a,{timeout:60000});
    await wait(()=>window.__M01?.outcome==="ready");
-   assert.equal(await p.evaluate(()=>window.__M01.version),mode==="m02"?"0.2.0":"0.3.0");
+   assert.equal(await p.evaluate(()=>window.__M01.version),mode==="m02"?versions.baseline:versions.candidate);
    const box=await p.locator("canvas").boundingBox(),s=Math.min(box.width/1152,box.height/648);
    const tap=(x,y)=>p.touchscreen.tap(box.x+(box.width-1152*s)/2+x*s,box.y+(box.height-648*s)/2+y*s);
    if(mode==="linked"){

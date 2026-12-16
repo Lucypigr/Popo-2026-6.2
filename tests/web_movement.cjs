@@ -3,7 +3,7 @@ const { chromium } = require("playwright");
 
 const url = new URL(process.env.POPO_WEB_URL || "http://127.0.0.1:8765/");
 url.searchParams.set("probe", "1");
-const version = process.env.POPO_WEB_VERSION || "0.4.0";
+const version = process.env.POPO_WEB_VERSION || "0.5.0";
 const wait = (page, predicate, argument, timeout = 25000) =>
   page.waitForFunction(predicate, argument, { timeout });
 const state = page => page.evaluate(() => window.__M01);

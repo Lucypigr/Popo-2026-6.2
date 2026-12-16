@@ -18,20 +18,28 @@ const EDGE := Color("#6a4d60")
 const CARD := Color("#211a25")
 const READY := Color("#aedbc1")
 const ALERT := Color("#f29b9e")
-const SILHOUETTES := {
-	"blade": [[3,28],[8,23],[5,19],[8,16],[12,19],[24,6],[31,3],[29,11],[16,24],[19,28],[16,31],[12,27],[7,32]],
-	"wand": [[3,30],[20,12],[19,7],[23,3],[28,4],[32,8],[31,13],[27,17],[22,16],[6,33]],
-	"shield": [[5,5],[16,2],[28,5],[28,16],[24,24],[16,31],[8,24],[5,16]],
-	"focus": [[17,2],[26,9],[24,18],[19,22],[19,29],[23,31],[11,31],[15,29],[15,22],[10,18],[8,9]],
-	"armor": [[10,3],[14,8],[20,8],[24,3],[32,8],[27,18],[24,17],[24,30],[10,30],[10,17],[7,18],[2,8]],
-	"robe": [[11,3],[17,8],[23,3],[30,10],[26,17],[23,16],[28,31],[6,31],[11,16],[8,17],[4,10]],
-	"boot": [[13,3],[24,3],[24,18],[28,23],[32,24],[32,31],[6,31],[3,27],[6,24],[12,21]],
-	"greave": [[12,3],[25,3],[22,11],[24,21],[31,25],[32,31],[5,31],[4,26],[11,21],[10,13]],
-	"ring": [[9,3],[23,3],[28,8],[24,14],[21,14],[22,9],[10,9],[11,14],[8,14],[4,8]],
-	"signet": [[8,3],[24,3],[28,8],[24,14],[8,14],[4,8]],
-}
+const LootField = preload("res://game/loot_field.gd")
+const Gems = preload("res://game/gems.gd")
+const RARITY_FILTER := Rect2(51, 550, 281, 42)
+const SORT := Rect2(587, 111, 121, 34)
+const LOCK := Rect2(1007, 187, 86, 34)
+const FAVORITE := Rect2(916, 187, 83, 34)
+const FLOOR_FILTER := Rect2(374, 586, 334, 30)
+const TABS := [Rect2(524,40,106,39),Rect2(639,40,106,39),Rect2(754,40,106,39),Rect2(869,40,106,39)]
+const TAB_NAMES := ["背包","寶石收藏","構築台","待領"]
+const RANKS := ["","normal","magic","rare","unique"]
+const SORT_NAMES := ["取得順序","稀有度","裝備部位"]
+const FLOOR_NAMES := ["全部","魔法以上","稀有以上"]
 
 var gear: Gear
+var gems: Gems
+var icons: Dictionary = {}
+var live_rewards: Dictionary
+var rarity_filter := 0
+var sort_mode := 0
+var tab := 0
+var selected_gem := ""
+var rewards: Array[Dictionary] = []
 var stats: Stats
 var opened := false
 var filter := ""
@@ -49,14 +57,39 @@ func refresh() -> void:
 	items.clear()
 	for i in range(gear.items.size() - 1, -1, -1):
 		var item := gear.items[i]
-		if filter.is_empty() or Data.BASES[item.base].slot == filter:
+		var slot: String = Data.BASES[item.base].slot
+		if (filter.is_empty() or slot == filter) and (rarity_filter == 0 or item.rarity == RANKS[rarity_filter]):
 			items.append(item)
+	if sort_mode != 0:
+		items.sort_custom(item_before)
+	rewards.assign(gear.pending)
+	rewards.reverse()
 	page = clampi(page, 0, pages() - 1)
 	details = gear.item_at(selected)
 	preview = gear.preview(selected, stats)
 
+func item_before(a: Dictionary, b: Dictionary) -> bool:
+	if a.get("favorite",false) != b.get("favorite",false):
+		return a.get("favorite",false)
+	if sort_mode == 1 and a.rarity != b.rarity:
+		return RANKS.find(a.rarity) > RANKS.find(b.rarity)
+	var a_slot: String = Data.BASES[a.base].slot
+	var b_slot: String = Data.BASES[b.base].slot
+	if sort_mode == 2 and a_slot != b_slot:
+		return Data.SLOTS.find(a_slot) < Data.SLOTS.find(b_slot)
+	return a.id > b.id
+
 func pages() -> int:
-	return maxi(1, ceili(float(items.size()) / PAGE_SIZE))
+	return maxi(1, ceili(float(rewards.size() if tab == 3 else items.size()) / PAGE_SIZE))
+
+func change_tab(index: int) -> void:
+	tab = index
+	page = 0
+	choose(0)
+	refresh()
+
+func gem_rect(i: int) -> Rect2:
+	return Rect2(52 + (i % 4) * 169, 150 + floori(i / 4.0) * 73, 155, 61)
 
 func choose(id: int) -> void:
 	selected = id
@@ -80,6 +113,41 @@ func item_rect(index: int) -> Rect2:
 func press(point: Vector2) -> String:
 	if CLOSE.has_point(point):
 		return "close"
+	for i in TABS.size():
+		if TABS[i].has_point(point):
+			if i == 2:
+				return "build"
+			change_tab(i)
+			return ""
+	if tab == 1:
+		var ids := Gems.ACTIVE + Gems.SUPPORT.keys()
+		for i in ids.size():
+			if gem_rect(i).has_point(point):
+				selected_gem = ids[i]
+				break
+		return ""
+	if tab == 3:
+		return rewards_press(point)
+	if RARITY_FILTER.has_point(point):
+		rarity_filter = (rarity_filter + 1) % RANKS.size()
+		page = 0
+		choose(0)
+		refresh()
+		return ""
+	if SORT.has_point(point):
+		sort_mode = (sort_mode + 1) % SORT_NAMES.size()
+		page = 0
+		refresh()
+		return ""
+	if FLOOR_FILTER.has_point(point):
+		gear.set_filter((gear.floor_filter + 1) % FLOOR_NAMES.size())
+		return ""
+	if not details.is_empty() and (FAVORITE.has_point(point) or LOCK.has_point(point)):
+		gear.toggle_flag(selected, "favorite" if FAVORITE.has_point(point) else "locked")
+		confirm = false
+		notice = ""
+		refresh()
+		return ""
 	for i in Data.SLOTS.size():
 		if slot_rect(i).has_point(point):
 			change_filter(Data.SLOTS[i])
@@ -92,14 +160,15 @@ func press(point: Vector2) -> String:
 	elif EQUIP.has_point(point) and not details.is_empty():
 		confirm = false
 		return "equip"
-	elif DISCARD.has_point(point) and not details.is_empty() and not selected in gear.equipped.values():
+	elif DISCARD.has_point(point) and not details.is_empty() and not gear.protected_item(details):
 		if not confirm:
 			confirm = true
-			notice = "再次點選確認丟棄"
+			notice = "再次點選確認回收"
 		else:
-			gear.discard(selected)
-			choose(0)
-			notice = "已丟棄裝備"
+			var value: int = Gear.RECYCLE[details.rarity]
+			if gear.discard(selected):
+				choose(0)
+				notice = "已回收 · 餘燼 +%d" % value
 			refresh()
 	else:
 		for i in PAGE_SIZE:
@@ -108,14 +177,103 @@ func press(point: Vector2) -> String:
 				break
 	return ""
 
+func rewards_press(point: Vector2) -> String:
+	if PREV.has_point(point) or NEXT.has_point(point):
+		page = clampi(page + (-1 if PREV.has_point(point) else 1),0,pages()-1)
+		choose(0)
+	elif EQUIP.has_point(point) and selected > 0 and not live_rewards.has(selected):
+		return "redeem"
+	else:
+		for i in PAGE_SIZE:
+			var index := page * PAGE_SIZE + i
+			if item_rect(i).has_point(point) and index < rewards.size():
+				selected = rewards[index].id
+				notice = ""
+				break
+	return ""
+
+func draw_feedback(hud: Control) -> void:
+	var feedback := notice if gear.save_ok else "存檔失敗，請稍後重試"
+	if not feedback.is_empty():
+		hud.write(feedback, Vector2(754, 605), 16, ALERT if confirm or not gear.save_ok else READY)
+
+func draw_gem_collection(hud: Control) -> void:
+	var ids := Gems.ACTIVE + Gems.SUPPORT.keys()
+	hud.write("收藏 %d / %d" % [gear.unlocked.size(), ids.size()],Vector2(52,132),18,GOLD)
+	for i in ids.size():
+		var id: String = ids[i]
+		var rect := gem_rect(i)
+		var owned := gems.owns(id)
+		var color := READY if owned else MUTED
+		hud.panel(rect,CARD,GOLD if selected_gem == id else EDGE)
+		hud.draw_texture_rect(hud.gem_icons[id],Rect2(rect.position + Vector2(8,12),Vector2(31,31)),false,color)
+		hud.write(Gems.label(id),rect.position + Vector2(45,26),17,color)
+		hud.write("已解鎖" if owned else "待解鎖",rect.position + Vector2(45,49),13,MUTED)
+	hud.panel(Rect2(754,143,339,397),CARD,EDGE)
+	if selected_gem.is_empty():
+		hud.write("點選查看寶石",Vector2(773,190),20,IVORY)
+	else:
+		var id := selected_gem
+		var active := id in Gems.ACTIVE
+		hud.write(Gems.label(id),Vector2(773,190),25,IVORY,hud.title_face)
+		hud.write("主動寶石" if active else "輔助寶石",Vector2(773,223),17,GOLD)
+		var desc: String = Gems.ACTIVE_INFO[Gems.ACTIVE.find(id)] if active else Gems.SUPPORT[id].desc
+		hud.write(desc.substr(0,19),Vector2(773,268),16,IVORY)
+		hud.write(desc.substr(19),Vector2(773,294),16,IVORY)
+		hud.write("可在構築台安裝" if gems.owns(id) else "擊倒敵人後有機會掉落",Vector2(773,343),17,MUTED)
+	hud.write("重複寶石自動回收為 3 餘燼",Vector2(773,492),16,MUTED)
+
+func draw_rewards(hud: Control) -> void:
+	hud.write("待領 %d" % rewards.size(),Vector2(52,132),22,GOLD)
+	hud.write("走近地上的物品即可拾取",Vector2(52,184),16,IVORY)
+	hud.write("結束或重整後可從這裡領取",Vector2(52,215),16,IVORY)
+	hud.write("背包滿時裝備仍會保留",Vector2(52,246),16,MUTED)
+	for i in PAGE_SIZE:
+		var index := page * PAGE_SIZE + i
+		if index >= rewards.size():
+			break
+		var offer := rewards[index]
+		var rect := item_rect(i)
+		var tint := LootField.tint(offer)
+		hud.panel(rect,CARD,tint if offer.id == selected else EDGE)
+		if offer.kind == "gear":
+			icon(hud,LootField.icon(offer),rect.position + Vector2(11,10),tint)
+		else:
+			hud.draw_texture_rect(hud.gem_icons[offer.gem],Rect2(rect.position + Vector2(11,10),Vector2(32,32)),false,tint)
+		hud.write(LootField.title(offer),rect.position + Vector2(54,32),18,tint)
+		if live_rewards.has(offer.id):
+			hud.write("在地面",rect.position + Vector2(262,32),14,MUTED)
+	draw_pager(hud)
+	var selected_reward := gear.find_offer(selected)
+	if not selected_reward.is_empty():
+		hud.write(LootField.title(selected_reward),Vector2(754,195),23,LootField.tint(selected_reward),hud.title_face)
+		if live_rewards.has(selected):
+			hud.write("請走近地面物品拾取",Vector2(754,234),17,MUTED)
+		else:
+			hud.button(EQUIP,"領取",true)
+
+func draw_pager(hud: Control) -> void:
+	hud.button(PREV, "‹", false)
+	hud.centered("%d / %d" % [page + 1, pages()], Vector2(541, 561), 17, IVORY)
+	hud.button(NEXT, "›", false)
+
 func draw(hud: Control) -> void:
 	hud.draw_rect(Rect2(0, 0, 1152, 648), Color("#0d0b13d9"))
 	hud.panel(Rect2(30, 24, 1092, 600), Color("#1a141ef7"), GOLD)
-	hud.write("灰鐵裝備櫃", Vector2(51, 74), 33, IVORY, hud.title_face)
-	hud.write("地窖戰利品", Vector2(374, 73), 17, MUTED)
-	hud.write("%d / %d" % [gear.items.size(), Gear.CAPACITY], Vector2(483, 73), 17, GOLD)
+	hud.write("灰鐵背包", Vector2(51, 74), 33, IVORY, hud.title_face)
+	hud.write("餘燼 %d" % gear.ember_total, Vector2(241, 72), 16, GOLD)
+	hud.write("%d / %d" % [gear.items.size(), Gear.CAPACITY], Vector2(423, 72), 16, MUTED)
+	for i in TABS.size():
+		hud.button(TABS[i], TAB_NAMES[i], tab == i)
 	hud.button(CLOSE, "返回戰鬥", false)
 	hud.draw_line(Vector2(53, 101), Vector2(1093, 101), EDGE, 1.0)
+	if tab == 1:
+		draw_gem_collection(hud)
+		return
+	if tab == 3:
+		draw_rewards(hud)
+		draw_feedback(hud)
+		return
 	hud.write("已穿戴", Vector2(51, 135), 18, GOLD)
 	hud.write("全部裝備" if filter.is_empty() else Data.SLOT_LABELS[Data.SLOTS.find(filter)], Vector2(374, 135), 18, GOLD)
 	hud.write("裝備比較", Vector2(754, 135), 18, GOLD)
@@ -129,7 +287,11 @@ func draw(hud: Control) -> void:
 		icon(hud, available[slot] if item.is_empty() else Data.BASES[item.base].icon, rect.position + Vector2(13,11), tint)
 		hud.write(Data.SLOT_LABELS[i], rect.position + Vector2(54,34), 16, IVORY)
 		hud.write("未穿戴" if item.is_empty() else Data.label(item), rect.position + Vector2(121,34), 17, tint)
-	hud.button(ALL, "顯示全部", filter.is_empty())
+	hud.button(ALL, "顯示全部部位", filter.is_empty())
+	var rarity_name: String = "全部" if rarity_filter == 0 else Data.RARITIES[RANKS[rarity_filter]][0]
+	hud.button(RARITY_FILTER,"稀有度 · " + rarity_name,rarity_filter != 0)
+	hud.button(SORT,SORT_NAMES[sort_mode],sort_mode != 0)
+	hud.button(FLOOR_FILTER,"地面標示 · " + FLOOR_NAMES[gear.floor_filter],gear.floor_filter != 0)
 	for i in PAGE_SIZE:
 		var index := page * PAGE_SIZE + i
 		if index >= items.size():
@@ -137,23 +299,23 @@ func draw(hud: Control) -> void:
 		var item := items[index]
 		var rect := item_rect(i)
 		var tint := rarity_color(item)
-		hud.panel(rect, Color("#3a2735") if item.id == selected else CARD, GOLD if item.id == selected else EDGE)
+		hud.panel(rect, Color("#3a2735") if item.id == selected else CARD, tint if item.rarity != "normal" else GOLD if item.id == selected else EDGE)
+		if item.rarity in ["rare","unique"]:
+			hud.draw_rect(Rect2(rect.position + Vector2(5,8),Vector2(3,37)),tint)
+		if item.rarity == "unique":
+			hud.draw_rect(Rect2(rect.end - Vector2(8,45),Vector2(3,37)),tint)
 		icon(hud, Data.BASES[item.base].icon, rect.position + Vector2(12,8), tint)
 		hud.write(Data.label(item), rect.position + Vector2(55,24), 17, tint)
 		var rarity: String = Data.RARITIES[item.rarity][0]
 		hud.write(rarity + "  ·  階 %d" % item.level, rect.position + Vector2(55,44), 13, MUTED)
-		if item.id in gear.equipped.values():
-			hud.write("已穿戴", rect.position + Vector2(270,33), 14, READY)
+		var state := "已穿戴" if item.id in gear.equipped.values() else "已鎖定" if item.get("locked",false) else "已收藏" if item.get("favorite",false) else ""
+		hud.write(state, rect.position + Vector2(257,33), 14, READY)
 	if items.is_empty():
 		hud.write("此欄目前沒有裝備", Vector2(384, 198), 17, MUTED)
-	hud.button(PREV, "‹", false)
-	hud.centered("%d / %d" % [page + 1, pages()], Vector2(541, 561), 17, IVORY)
-	hud.button(NEXT, "›", false)
+	draw_pager(hud)
 	hud.draw_line(Vector2(733, 117), Vector2(733, 581), EDGE, 1.0)
 	draw_details(hud)
-	var feedback := notice if gear.save_ok else "裝備保存失敗"
-	if not feedback.is_empty():
-		hud.write(feedback, Vector2(754, 605), 16, ALERT if confirm or not gear.save_ok else READY)
+	draw_feedback(hud)
 
 func draw_details(hud: Control) -> void:
 	if details.is_empty():
@@ -166,6 +328,8 @@ func draw_details(hud: Control) -> void:
 	hud.write(Data.label(details), Vector2(800, 181), 27, tint, hud.title_face)
 	var worn: bool = details.id in gear.equipped.values()
 	var current := gear.worn(base.slot)
+	hud.button(LOCK,"解鎖" if details.get("locked",false) else "鎖定",details.get("locked",false))
+	hud.button(FAVORITE,"取消收藏" if details.get("favorite",false) else "收藏",details.get("favorite",false))
 	hud.write("目前  " + ("未穿戴" if current.is_empty() else Data.label(current)), Vector2(754, 213), 15, MUTED)
 	var terms := Data.gear_stats(details)
 	var y := 241.0
@@ -189,18 +353,14 @@ func draw_details(hud: Control) -> void:
 	if preview.is_empty():
 		hud.write("屬性維持原值", Vector2(754, 415), 15, MUTED)
 	hud.button(EQUIP, "卸下" if worn else "穿戴", true)
-	if not worn:
-		hud.button(DISCARD, "確認丟棄" if confirm else "丟棄", confirm)
+	if not gear.protected_item(details):
+		hud.button(DISCARD, "確認回收" if confirm else "回收 +%d" % Gear.RECYCLE[details.rarity], confirm)
+	elif not worn:
+		hud.write("已保護",Vector2(969,561),16,MUTED)
 
 static func rarity_color(item: Dictionary) -> Color:
 	return Data.RARITIES[item.rarity][1]
 
 func icon(hud: Control, kind: String, at: Vector2, tint: Color) -> void:
-	if kind in ["ring", "signet"]:
-		hud.draw_arc(at + Vector2(16,21), 9, 0, TAU, 16, tint, 3.5, true)
-	var points := PackedVector2Array()
-	for point: Array in SILHOUETTES[kind]:
-		points.append(at + Vector2(point[0], point[1]))
-	hud.draw_colored_polygon(points, Color(tint, 0.32))
-	points.append(points[0])
-	hud.draw_polyline(points, tint, 1.8, true)
+	if icons.has(kind):
+		hud.draw_texture_rect(icons[kind],Rect2(at,Vector2(33,33)),false,tint)

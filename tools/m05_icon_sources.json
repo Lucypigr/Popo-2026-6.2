@@ -1,0 +1,72 @@
+{
+  "blade": {
+    "path": "lorc/cracked-saber.svg",
+    "git_sha": "5a96c994404bc68ac233833b796bbd133170d10c",
+    "sha256": "6e5a0dfd3cc72f74da4825c57bab6cb0bf49e72ae8ec2cdaa1a7e4d1b3d1a455",
+    "output_sha256": "e4fc984749e17830aa64ea192e63fb176ea908728f52c10f7f63bc7d7aa1cb76",
+    "author": "Lorc"
+  },
+  "wand": {
+    "path": "lorc/crystal-wand.svg",
+    "git_sha": "6e67cbafbc845e2edc62acc8b4bc5c0f1b4b2998",
+    "sha256": "2808d06e02ed3ef5499bb6a72e5bd77bedd6e4d8970fd6d2420fde7048039abf",
+    "output_sha256": "e8faa8e40aff69e27191181b3fe8154ef9cd492827d20451e17e00437da5448e",
+    "author": "Lorc"
+  },
+  "shield": {
+    "path": "delapouite/viking-shield.svg",
+    "git_sha": "97b4b003a780e9c0d4d4323a72afdef32099b784",
+    "sha256": "9fda4cf8456833a3abc226169a23f9642ccb3300b0c5b8705c4b9faed7d8ad15",
+    "output_sha256": "e82f1729dbbcd3bf0ff82c6fba17fa1ae063b0ea228ff35b9ceaf597f19e0902",
+    "author": "Delapouite"
+  },
+  "focus": {
+    "path": "lorc/concentration-orb.svg",
+    "git_sha": "b1526134e5583a0d6ff2787d1fb5c8c578466cbc",
+    "sha256": "6841bdbceb64fd98ff4d132b0b42fccfc44c625e715c7a391cb4146fdff26327",
+    "output_sha256": "8780c8ad48eb59e697994a6bde86e524afddfee9ff49aed6aa5707c2c0602ba4",
+    "author": "Lorc"
+  },
+  "armor": {
+    "path": "delapouite/chest-armor.svg",
+    "git_sha": "8fc4b7bd3a0dbbe253c93a8baf948276aeb2656e",
+    "sha256": "aaffd4f871b76880a84f9330bc1ebb9416f69a0acd5e5283b81eed8dc441b7b8",
+    "output_sha256": "59079a2f3c7e8299089d3fb0d69e7735f04832f783351541034e1ff36b1b8b94",
+    "author": "Delapouite"
+  },
+  "robe": {
+    "path": "lorc/robe.svg",
+    "git_sha": "828e4b5eb73ca5f6ce830e07addab5d5e8578bbb",
+    "sha256": "dd9c731b1075c109c8df3c07d165c9e80bebcb5b77b4a7fbbbab1cb5d141ed1c",
+    "output_sha256": "4299627f6d0e9d04d6df1a2d54e38674644d672ff2a9880124dd49bdcc344ee0",
+    "author": "Lorc"
+  },
+  "boot": {
+    "path": "lorc/leather-boot.svg",
+    "git_sha": "32438660f191785b7f796a1bd4583a3b45f5f024",
+    "sha256": "1329bc383f40c3139a675b42ac59593b2969968aeb10660d66279a8535cb5215",
+    "output_sha256": "0412b72420cab2e432f9f06c227801d3024bb98f7298782c6dcb22d972989c99",
+    "author": "Lorc"
+  },
+  "greave": {
+    "path": "delapouite/greaves.svg",
+    "git_sha": "769c97a2414a48c38cb4ea73f844074ca30e295a",
+    "sha256": "a5000b69d7be7a3e731446b72516b083f96702927840e7c1af5011e8e3325b69",
+    "output_sha256": "1d89f4a99fabc9b8b9861a2e7161ef8dc4b6f93c645272aebf0b1291fcc6109d",
+    "author": "Delapouite"
+  },
+  "ring": {
+    "path": "delapouite/power-ring.svg",
+    "git_sha": "f49c0b4d056a8f032a06b3d194a617f927bb1946",
+    "sha256": "556104e54654c259e9c55808b770e72a854182831d2e7661c26df244cdb60b8f",
+    "output_sha256": "3cd94581acc1a878d1a96827d59758b25ca4b94f4836686bb29ee7176a16fd7f",
+    "author": "Delapouite"
+  },
+  "signet": {
+    "path": "delapouite/diamond-ring.svg",
+    "git_sha": "3568cdec02db04c4885035f37e2c419e6ff5813e",
+    "sha256": "91f94eb0d33045678c50d6887499a125a323a0bb0d5efde22c1c333c31d7a0ae",
+    "output_sha256": "d069925b70fd8eb898c3059bbb4eb40d14e8c41b47ddfe4eb41767c0d3c1a8ca",
+    "author": "Delapouite"
+  }
+}

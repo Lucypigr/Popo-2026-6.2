@@ -64,19 +64,22 @@ func run() -> void:
 	check(Gems.compile(slot)==ordered,"Stable modifier order")
 	check(not g.change_active(0,"rime_edge"),"Duplicate active rejected")
 	check(not g.change_support(0,2,"split"),"Duplicate support rejected")
-	var old := FileAccess.get_file_as_string(Gems.SAVE) if FileAccess.file_exists(Gems.SAVE) else ""
+	var fixture_path := "user://m03_test_builds.json"
+	for suffix: String in ["",".bak",".new"]:
+		DirAccess.remove_absolute(fixture_path + suffix)
+	g.save_path = fixture_path
+	g.legacy_path = ""
 	g.select(2)
 	g.change_support(0,0,"burst")
 	g.toggle_link(0,0)
 	var restored := Gems.new()
+	restored.save_path = fixture_path
+	restored.legacy_path = ""
 	restored.restore()
 	check(restored.current==2 and restored.slots()[0].supports[0]=="burst" and not restored.slots()[0].links[0],"Save restores preset, ID and link")
-	if old.is_empty():
-		DirAccess.remove_absolute(Gems.SAVE)
-	else:
-		var file := FileAccess.open(Gems.SAVE,FileAccess.WRITE)
-		file.store_string(old)
-		file.close()
+	for suffix: String in ["",".bak",".new"]:
+		DirAccess.remove_absolute(fixture_path + suffix)
+
 	game=Dungeon.instantiate()
 	root.add_child(game)
 	game.set_process(false)

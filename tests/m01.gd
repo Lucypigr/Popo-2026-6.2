@@ -5,6 +5,7 @@ const Dungeon = preload("res://game/dungeon.tscn")
 const Actor = preload("res://game/actor.gd")
 const Catalog = preload("res://game/catalog.gd")
 const Overlay = preload("res://game/overlay.gd")
+const Loot = preload("res://game/loot_table.gd")
 
 var game
 var cases := 0
@@ -50,6 +51,13 @@ func run() -> void:
 	game.combat.tick(0.13)
 	check(game.enemies[0].health == 19 and game.enemies[1].health == 64, "Fire hits the first target only")
 	check(game.combat.projectile_count() == 0, "Hit returns projectile to pool")
+	game.gear.pity = 0
+	for seed_value in 200:
+		game.gear_rng.seed = seed_value
+		var sample := Loot.roll(game.gear_rng,"cryptmaul",1,1,0,0,game.gear.unlocked)
+		if sample.kind == "heal":
+			game.gear_rng.seed = seed_value
+			break
 	check(game.combat.cast("vault_thunder", Vector2.RIGHT, true), "Lightning casts")
 	check(game.combat.last_chain_hits == 4 and game.kills == 1, "Lightning hits four distinct targets")
 	check(not game.combat.cast("vault_thunder", Vector2.RIGHT, true), "Lightning cannot instantly retrigger")

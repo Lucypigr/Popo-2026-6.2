@@ -158,23 +158,23 @@ func check_game() -> void:
 		defeat_test(i)
 	check(game.pickups.is_empty(),"Stress benchmark creates no persistent gear drops")
 	game.start_run()
-	for i in 3:
-		defeat_test(i)
-	var drops: Array = game.pickups.filter(func(entry: Dictionary) -> bool: return entry.has("gear"))
-	check(game.kills==3 and drops.size()==1,"Real combat defeat creates one gear pickup at third wave kill")
-	var pickup_id: int = drops[0].gear.id
+	game.gear.pity = 16
+	defeat_test(0)
+	var drops: Array = game.pickups.filter(func(entry: Dictionary) -> bool: return entry.kind == "gear")
+	check(game.kills==1 and drops.size()==1,"Real combat defeat creates one gear pickup when pity is reached")
+	var pickup_id: int = drops[0].reward.id
 	check(game.gear.item_at(pickup_id).is_empty(),"Floor gear needs pickup")
 	game.hero.pos = drops[0].pos
 	game.collect_pickups(1.0/60.0)
 	check(not game.gear.item_at(pickup_id).is_empty(),"Proximity claims generated item exactly once")
-	check(game.pickups.filter(func(entry: Dictionary) -> bool: return entry.has("gear")).is_empty(),"Successful collection removes floor object")
+	check(game.pickups.filter(func(entry: Dictionary) -> bool: return entry.kind == "gear").is_empty(),"Successful collection removes floor object")
 	game.start_run()
 	check(not game.gear.item_at(pickup_id).is_empty() and game.gear.worn("weapon").id==1,"New run preserves earned gear and equipped item")
 	game.wave = 3
-	game.wave_kills = 7
+	game.gear.pity = 16
 	defeat_test(0)
-	drops = game.pickups.filter(func(entry: Dictionary) -> bool: return entry.has("gear"))
-	check(drops.size()==1 and drops[0].gear.rarity=="rare" and drops[0].gear.level==3,"Late-wave guaranteed rare has tier III cap")
+	drops = game.pickups.filter(func(entry: Dictionary) -> bool: return entry.kind == "gear")
+	check(drops.size()==1 and drops[0].reward.item.rarity in ["rare","unique"] and drops[0].reward.item.level==3,"Late-wave pity reward is at least rare with tier III cap")
 	game.free()
 
 func run() -> void:

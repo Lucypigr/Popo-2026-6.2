@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 
 const origin = process.env.POPO_WEB_URL || "http://127.0.0.1:8765/";
-const version = process.env.POPO_WEB_VERSION || "0.4.0";
+const version = process.env.POPO_WEB_VERSION || "0.5.0";
 const read = page => page.evaluate(() => window.__M01);
 const check = (page, condition, args) => page.waitForFunction(condition, args, { timeout: 45000 });
 

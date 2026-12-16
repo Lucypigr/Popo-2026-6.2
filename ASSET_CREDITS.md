@@ -35,3 +35,11 @@ Quaternius 兩項來源的公開下載端回傳配額錯誤，M01 實際匯入 K
 
 - 10 件裝備剪影及地面裝備提示為專案原創。剪影由 `game/gear_panel.gd` 繪製，地上掉落沿用共用網格並套用各稀有度色。
 - Noto Sans CJK TC Regular／Noto Serif CJK TC Regular（SIL OFL 1.1）延續原字型，保留原碼位並增加裝備介面所需字形。
+
+
+## M05 戰利品素材
+
+- 十件裝備圖示來自 Lorc 與 Delapouite 的 [Game-icons.net](https://game-icons.net/about.html)，採 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) 授權。固定 [上游版本](https://github.com/game-icons/icons/tree/82d948812bfe3f269ef8f731dcdb07b08160edc4) 與每項原作者、路徑、Git blob、上游及匯入後 SHA-256 見 `tools/m05_icon_sources.json`。移除底色、設定匯入尺寸及遊戲內套色。已在背包與地面標示引用。
+- 四種稀有度外框、地面掉落模型及光柱由專案生成，沿用既有共用網格與材質。主角的 KayKit 模型延續 M04。
+- 拾取、稀有、傳奇三段提示音由 `tools/make_m05_audio.py` 原創合成，無第三方取樣，使用既有六路聲音池。M03 寶石圖示沿用其授權。
+- Noto Sans CJK TC／Noto Serif CJK TC 延續 SIL OFL 1.1，加入本次介面字形。

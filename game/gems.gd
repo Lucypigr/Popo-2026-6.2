@@ -26,11 +26,18 @@ const FIXTURES := [
 	["earth_rend",["wide","disaster"]],
 	["blade_storm",["leech","surge"]],
 ]
-const SAVE := "user://gem_builds_v1.json"
+const Profile = preload("res://game/profile_file.gd")
+const SAVE := "user://gem_builds_v2.json"
+const LEGACY := "user://gem_builds_v1.json"
 var presets: Array = []
 var current := 0
 var compiled: Dictionary = {}
 var save_ok := true
+var save_path := SAVE
+var legacy_path := LEGACY
+var primary_valid := false
+var restored_legacy := false
+var available: Array = []
 
 func _init() -> void:
 	for i in 3:
@@ -39,6 +46,12 @@ func _init() -> void:
 			slots.append({"active":id,"supports":["","","",""],"links":[true,true,true,true]})
 		presets.append(slots)
 	rebuild()
+
+func owns(id: String) -> bool:
+	return available.is_empty() or id in available
+
+static func label(id: String) -> String:
+	return Catalog.SKILLS[id].label if id in ACTIVE else SUPPORT[id].name
 
 func slots() -> Array:
 	return presets[current]
@@ -98,7 +111,7 @@ func rebuild() -> void:
 		compiled[slot.active] = compile(slot)
 
 func change_active(index: int, id: String) -> bool:
-	if not ACTIVE.has(id) or index < 0 or index >= 3:
+	if not ACTIVE.has(id) or not owns(id) or index < 0 or index >= 3:
 		return false
 	for i in 3:
 		if i != index and slots()[i].active == id:
@@ -108,7 +121,7 @@ func change_active(index: int, id: String) -> bool:
 	return true
 
 func change_support(index: int, socket: int, id: String) -> bool:
-	if index < 0 or index >= 3 or socket < 0 or socket >= 4 or (id != "" and not SUPPORT.has(id)):
+	if index < 0 or index >= 3 or socket < 0 or socket >= 4 or (id != "" and (not SUPPORT.has(id) or not owns(id))):
 		return false
 	var slot: Dictionary = slots()[index]
 	if id != "" and id in slot.supports and slot.supports[socket] != id:
@@ -130,18 +143,24 @@ func changed() -> void:
 	save()
 
 func save() -> void:
-	var file := FileAccess.open(SAVE,FileAccess.WRITE)
-	save_ok = file != null
-	if file != null:
-		file.store_string(JSON.stringify({"version":1,"current":current,"presets":presets}))
-		file.close()
+	save_ok = Profile.write(save_path, {"version":2,"current":current,"presets":presets}, primary_valid)
+	primary_valid = save_ok or (primary_valid and FileAccess.file_exists(save_path))
 
 func restore() -> void:
-	if not FileAccess.file_exists(SAVE):
+	var paths := [save_path, save_path + ".bak"]
+	if not legacy_path.is_empty():
+		paths.append_array([legacy_path, legacy_path + ".bak"])
+	for path: String in paths:
+		if not restore_data(Profile.read(path)):
+			continue
+		primary_valid = path == save_path
+		restored_legacy = path == legacy_path or path == legacy_path + ".bak"
 		return
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	if not data is Dictionary or data.get("version") != 1 or not data.get("presets") is Array or data.presets.size()!=3:
-		return
+
+func restore_data(data: Variant) -> bool:
+	if not data is Dictionary or (data.get("version") != 1 and data.get("version") != 2) or not data.get("presets") is Array or data.presets.size()!=3:
+		return false
+	var valid_presets := 0
 	for p in 3:
 		var rows: Variant = data.presets[p]
 		if not rows is Array or rows.size()!=3:
@@ -154,6 +173,7 @@ func restore() -> void:
 			used.append(row.active)
 		if used.size()!=3:
 			continue
+		valid_presets += 1
 		for i in 3:
 			var row: Dictionary = rows[i]
 			var supports := ["","","",""]
@@ -166,6 +186,7 @@ func restore() -> void:
 	var selected: Variant = data.get("current",0)
 	current = clampi(int(selected),0,2) if selected is float or selected is int else 0
 	rebuild()
+	return valid_presets > 0
 
 func apply(combat) -> void:
 	combat.gem_builds = compiled.duplicate(true)

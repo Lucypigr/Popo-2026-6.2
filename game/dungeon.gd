@@ -11,6 +11,8 @@ const Training = preload("res://game/training.gd")
 const Gems = preload("res://game/gems.gd")
 const Gear = preload("res://game/gear.gd")
 const GearData = preload("res://game/gear_catalog.gd")
+const Loot = preload("res://game/loot_table.gd")
+const LootField = preload("res://game/loot_field.gd")
 const MAX_HEALTH := 160.0
 const WALK_SPEED := 6.75
 const WAVE_SIZES := [12, 18, 24]
@@ -41,7 +43,9 @@ var training_group := false
 var gems := Gems.new()
 var gear := Gear.new()
 var gear_rng := RandomNumberGenerator.new()
-var wave_kills := 0
+var field := LootField.new()
+var live_rewards := {}
+var pity_dirty := false
 var bag_notice := 0.0
 var focused_enemy: Actor
 var probe_events: Dictionary = {}
@@ -76,6 +80,7 @@ func _ready() -> void:
 	add_child(actors)
 	drops = Node3D.new()
 	add_child(drops)
+	field.prepare(drops, art)
 	combat = Combat.new()
 	add_child(combat)
 	combat.prepare(arena, art)
@@ -91,9 +96,18 @@ func _ready() -> void:
 	hud.training_action.connect(training_action)
 	gear_rng.randomize()
 	gear.restore()
-	hud.gear_panel.gear = gear
-	hud.gear_requested.connect(wear_gear)
 	gems.restore()
+	gear.migrate(gems.restored_legacy)
+	gear.remember_configured(gems.presets)
+	if gems.restored_legacy and gear.save_ok:
+		gems.save()
+	gems.available = gear.unlocked
+	hud.gear_panel.gear = gear
+	hud.gear_panel.gems = gems
+	hud.gear_panel.live_rewards = live_rewards
+	hud.gear_panel.icons = LootField.load_icons()
+	hud.gear_requested.connect(wear_gear)
+	hud.redeem_requested.connect(redeem_pending)
 	hud.gems = gems
 	hud.gems_changed.connect(apply_gems)
 	if OS.has_feature("web"):
@@ -105,14 +119,20 @@ func _ready() -> void:
 	finish("ready")
 
 func start_run(population: int = 0) -> void:
+	if hero != null and population == 0 and gear.pending.size() > Gear.PENDING_LIMIT - 54:
+		hud.open_rewards()
+		hud.gear_panel.notice = "請先整理待領戰利品"
+		return
+	if pity_dirty or not gear.save_ok:
+		gear.save()
+		pity_dirty = not gear.save_ok
 	for child in actors.get_children():
 		actors.remove_child(child)
 		child.queue_free()
-	for child in drops.get_children():
-		drops.remove_child(child)
-		child.queue_free()
 	enemies.clear()
+	field.reset()
 	pickups.clear()
+	live_rewards.clear()
 	defeated.clear()
 	training = Training.new() if population == -1 else null
 	training_group = false
@@ -125,7 +145,6 @@ func start_run(population: int = 0) -> void:
 	living = 0
 	wave = 1
 	wave_timer = 0.0
-	wave_kills = 0
 	bag_notice = 0.0
 	damage_flash = 0.0
 	damage_lock = 0.0
@@ -163,7 +182,6 @@ func start_run(population: int = 0) -> void:
 	publish_probe()
 
 func spawn_wave() -> void:
-	wave_kills = 0
 	var amount := stress_size if stress_size > 0 else int(WAVE_SIZES[wave - 1])
 	for i in amount:
 		var enemy_id: String = Catalog.ENEMY_ORDER[i % Catalog.ENEMY_ORDER.size()]
@@ -357,49 +375,89 @@ func on_defeat(target: Actor, _event: Dictionary) -> void:
 	living -= 1
 	kills += 1
 	defeated[target] = 0.49
-	if stress_size == 0 and training == null:
-		drop(target.pos, kills % 5 == 0 or target.kind == "cryptmaul")
-		wave_kills += 1
-		if wave_kills in [3, 8]:
-			var guaranteed := "rare" if wave == 3 and wave_kills == 8 else ""
-			var at := target.pos + Vector2(0.60, 0)
-			drop_gear(at if arena.walkable(at, 0.20) else target.pos, gear.generate(gear_rng, wave, guaranteed))
+	if stress_size != 0 or training != null:
+		return
+	var area := Arena.ROOM_NAMES.find(arena.room_name(target.pos.x))
+	var rank: StringName = target.stats.rank
+	var difficulty := 2 if rank == &"boss" else 1 if rank == &"elite" else 0
+	var roll := Loot.roll(gear_rng,target.kind,area,wave,difficulty,gear.pity,gear.unlocked)
+	gear.pity = 0 if roll.get("rarity") in ["rare","unique"] else mini(Loot.PITY - 1, gear.pity + 1)
+	pity_dirty = true
+	match roll.kind:
+		"gear", "gem":
+			place_reward(target.pos, roll)
+		"heal", "embers":
+			pickups.append({"pos":target.pos,"kind":roll.kind,"age":0.0})
 
-func drop_gear(at: Vector2, item: Dictionary) -> void:
-	var tint: Color = GearData.RARITIES[item.rarity][1]
-	var model := art.piece(drops, Vector3(at.x, 0.52, at.y), Vector3(0.52, 0.70, 0.52), tint, "orb", true)
-	pickups.append({"node":model, "pos":at, "gear":item, "age":0.0})
+func place_reward(at: Vector2, roll: Dictionary) -> void:
+	var offer := {"id":gear.next_id, "kind":roll.kind}
+	if roll.kind == "gear":
+		var candidates: Array = []
+		for id: String in GearData.BASES:
+			if GearData.BASES[id].slot == GearData.SLOTS[roll.slot]:
+				candidates.append(id)
+		offer.item = gear.generate(gear_rng,roll.level,roll.rarity,Gear.choose(gear_rng,candidates),roll.tier_bias)
+	else:
+		offer.gem = roll.gem
+		gear.next_id += 1
+	if not gear.queue_reward(offer):
+		return
+	pity_dirty = not gear.save_ok
+	live_rewards[offer.id] = true
+	pickups.append({"pos":at,"kind":offer.kind,"reward":offer,"age":0.0})
+	match LootField.rank(offer):
+		2:
+			combat.media.play(&"rare_drop")
+		3:
+			combat.media.play(&"unique_drop")
+			hud.announce_legendary(LootField.title(offer))
 
-func drop(at: Vector2, healing: bool) -> void:
-	var color := Color("#9fdf9b") if healing else Color("#fbc57d")
-	var model := art.piece(drops, Vector3(at.x, 0.36, at.y), Vector3(0.33, 0.54, 0.33), color, "spire", true)
-	pickups.append({"node": model, "pos": at, "heal": healing, "age": 0.0})
+func redeem_pending(id: int) -> void:
+	if not live_rewards.has(id):
+		claim_reward(id)
+
+func claim_reward(id: int) -> bool:
+	var offer := gear.find_offer(id)
+	var result := gear.redeem(id)
+	if result in ["full","error","missing"]:
+		var notice := "背包已滿，裝備保留" if result == "full" else "存檔失敗，戰利品保留" if result == "error" else ""
+		if bag_notice <= 0.0 and not notice.is_empty():
+			hud.announce(notice)
+			bag_notice = 2.0
+		hud.gear_panel.notice = notice
+		return false
+	var award := "重複寶石 · 餘燼 +3" if result == "duplicate" else "拾取 · " + LootField.title(offer)
+	hud.announce(award)
+	hud.gear_panel.notice = award
+	combat.media.play(&"pickup")
+	return true
 
 func collect_pickups(delta: float) -> void:
 	for i in range(pickups.size() - 1, -1, -1):
 		var item := pickups[i]
 		item.age += delta
-		item.node.position.y = 0.44 + sin(item.age * 5.0) * 0.10
-		item.node.rotation.y += delta * 2.6
 		if hero.pos.distance_squared_to(item.pos) > 2.56:
 			continue
-		if item.has("gear"):
-			if not gear.claim(item.gear):
-				if bag_notice <= 0.0:
-					hud.announce("裝備櫃已滿")
-					bag_notice = 2.0
-				continue
-			hud.announce("拾取 · " + GearData.label(item.gear))
-			combat.spark(hero.pos, 0.77, GearData.RARITIES[item.gear.rarity][1], 0.23, 0.84)
-		elif item.heal:
-			hero.health = minf(hero.maximum, hero.health + 31.0)
-			combat.spark(hero.pos, 0.89, Color("#adf6aa"), 0.22, 0.93)
-		else:
-			embers += 1
-		item.node.queue_free()
+		match item.kind:
+			"gear", "gem":
+				if not claim_reward(item.reward.id):
+					continue
+				live_rewards.erase(item.reward.id)
+			"heal":
+				hero.health = minf(hero.maximum, hero.health + 31.0)
+				combat.spark(hero.pos, 0.89, Color("#adf6aa"), 0.22, 0.93)
+			"embers":
+				if not gear.add_embers(1):
+					continue
+				embers += 1
 		pickups.remove_at(i)
 
 func finish(result: String) -> void:
+	if pity_dirty or not gear.save_ok:
+		gear.save()
+		pity_dirty = not gear.save_ok
+	live_rewards.clear()
+	field.reset()
 	outcome = result
 	hud.reset_touch()
 	hud.show_result(result, kills, embers)
@@ -425,6 +483,8 @@ func _process(delta: float) -> void:
 		var detailed := draw and (combat.high_quality or enemy.pos.distance_squared_to(hero.pos) <= 81.0)
 		enemy.sync_view(delta, not enemy.steering.is_zero_approx() and enemy.windup <= 0, detailed)
 	combat.animate(delta)
+	if stress_size == 0 and training == null and outcome.is_empty():
+		field.update(pickups,hero.pos,camera,gear.floor_filter,delta)
 	damage_flash = maxf(0.0, damage_flash - delta)
 	hud.update_combat(hero.health, hero.maximum, combat.cooldowns, damage_flash)
 	hud.cooldown_spans = combat.cooldown_spans
@@ -436,6 +496,9 @@ func _process(delta: float) -> void:
 	diagnostics += delta
 	if diagnostics >= 0.3:
 		diagnostics = 0.0
+		if pity_dirty:
+			gear.save()
+			pity_dirty = not gear.save_ok
 		refresh_hud()
 		publish_probe()
 
@@ -489,6 +552,7 @@ func record_probe_event(kind: StringName, _event: Dictionary) -> void:
 	probe_events[kind] = probe_events.get(kind, 0) + 1
 
 func refresh_hud() -> void:
+	hud.floor_labels = field.labels
 	hud.training_view = training.display(combat.clock, hero) if training != null else {}
 	if training != null:
 		hud.training_view.merge(combat.gem_diagnostics)
@@ -507,5 +571,8 @@ func publish_probe() -> void:
 		"audio": combat.media.probe_cues, "icons": hud.combat_icons.size(), "effects": combat.visible_effect_count(), "particles": combat.probe_particle_count, "gems":gems.slots(), "gem_preset":gems.current, "gem_open":hud.gem_open, "gem_diagnostics":combat.gem_diagnostics, "gem_icons":hud.gem_icons.size()})
 	state.merge({"gear_open":hud.gear_panel.opened,"gear_items":gear.items,"gear_worn":gear.equipped,
 		"gear_selected":hud.gear_panel.selected,"gear_preview":hud.gear_panel.preview,"gear_stats":hero.stats.values,
-		"gear_drops":pickups.filter(func(entry: Dictionary) -> bool: return entry.has("gear")).size()})
+		"gear_drops":pickups.filter(func(entry: Dictionary) -> bool: return entry.kind == "gear").size(),
+		"pending_loot":gear.pending,"owned_gems":gear.unlocked,"ember_wallet":gear.ember_total,"floor_filter":gear.floor_filter,
+		"bag_tab":hud.gear_panel.tab,"bag_sort":hud.gear_panel.sort_mode,"bag_filter":hud.gear_panel.rarity_filter,
+		"gem_feedback":hud.gem_feedback,"loot_icons":hud.gear_panel.icons.size(),"loot_labels":field.labels.size()})
 	JavaScriptBridge.eval("window.__M01 = " + JSON.stringify(state))

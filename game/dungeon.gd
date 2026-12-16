@@ -7,10 +7,11 @@ const Actor = preload("res://game/actor.gd")
 const Combat = preload("res://game/combat.gd")
 const Overlay = preload("res://game/overlay.gd")
 const Catalog = preload("res://game/catalog.gd")
+const Training = preload("res://game/training.gd")
 const MAX_HEALTH := 160.0
 const WALK_SPEED := 6.75
 const WAVE_SIZES := [12, 18, 24]
-const PLAYER := {"health": MAX_HEALTH, "size": 1.11, "color": Color("#b5a585")}
+const PLAYER := {"health": MAX_HEALTH, "stats": {&"mana": 100.0, &"mana_regen": 10.0, &"critical": 0.08}, "size": 1.11, "color": Color("#b5a585")}
 
 var arena: Arena
 var art: Art
@@ -32,6 +33,9 @@ var wave := 0
 var wave_timer := 0.0
 var diagnostics := 0.0
 var stress_size := 0
+var training: Training
+var focused_enemy: Actor
+var probe_events: Dictionary = {}
 var outcome := ""
 var damage_flash := 0.0
 var damage_lock := 0.0
@@ -75,8 +79,12 @@ func _ready() -> void:
 	hud.cast_requested.connect(cast)
 	hud.restart_requested.connect(start_run)
 	hud.quality_changed.connect(set_quality)
+	hud.training_action.connect(training_action)
 	if OS.has_feature("web"):
 		browser_probe = "probe=1" in str(JavaScriptBridge.eval("window.location.search"))
+	if browser_probe:
+		combat.media.probe_enabled = true
+		combat.combat_event.connect(record_probe_event)
 	start_run()
 	finish("ready")
 
@@ -90,6 +98,9 @@ func start_run(population: int = 0) -> void:
 	enemies.clear()
 	pickups.clear()
 	defeated.clear()
+	training = Training.new() if population == -1 else null
+	focused_enemy = null
+	probe_events.clear()
 	stress_size = population if population in [25, 50, 100] else 0
 	rng.seed = 521016 + stress_size
 	kills = 0
@@ -107,13 +118,23 @@ func start_run(population: int = 0) -> void:
 	perf_samples.clear()
 	hero = Actor.new()
 	actors.add_child(hero)
-	hero.setup(art, "wanderer", PLAYER, Vector2(-14.0, 1.3) if stress_size == 0 else Vector2.ZERO)
+	hero.setup(art, "wanderer", PLAYER, Vector2(-14.0, 1.3) if stress_size == 0 and training == null else Vector2.ZERO)
 	camera_anchor = Vector3(hero.pos.x, 0.0, hero.pos.y)
 	update_camera(0)
 	combat.reset(hero)
 	hud.reset_touch()
 	hud.show_result("")
-	spawn_wave()
+	if training != null:
+		var dummy := Actor.new()
+		actors.add_child(dummy)
+		dummy.setup(art, "training_dummy", Training.DUMMY, Vector2(2.3, 0.0))
+		training.dummy = dummy
+		enemies.append(dummy)
+		living = 1
+		hud.lab_open = false
+		hud.announce("戰鬥測試場")
+	else:
+		spawn_wave()
 	arena.update_flow(hero.pos)
 	arena.refresh_buckets(enemies)
 	refresh_hud()
@@ -157,9 +178,10 @@ func _physics_process(delta: float) -> void:
 	if hero == null or not outcome.is_empty():
 		return
 	tick_id += 1
+	hero.recover_resources(delta)
 	combat.hero_immune = stress_size > 0 or damage_lock > 0.0
 	damage_lock = maxf(0.0, damage_lock - delta)
-	var move := hud.movement()
+	var move := hud.movement() * hero.move_factor
 	if not move.is_zero_approx():
 		hero.pos = arena.move(hero.pos, move * WALK_SPEED * delta, hero.radius)
 		if hero.swish <= 0.0:
@@ -170,7 +192,8 @@ func _physics_process(delta: float) -> void:
 	if hud.auto_attack_held():
 		var direction := hud.cursor_direction(hero.pos, camera)
 		combat.cast("ash_strike", direction, not direction.is_zero_approx())
-	enemy_steps(delta)
+	if training == null:
+		enemy_steps(delta)
 	combat.tick(delta)
 	if not hero.alive:
 		return
@@ -181,7 +204,7 @@ func _physics_process(delta: float) -> void:
 			defeated.erase(enemy)
 			enemies.erase(enemy)
 			enemy.queue_free()
-	if living == 0:
+	if living == 0 and training == null:
 		wave_timer += delta
 		if stress_size > 0:
 			if wave_timer >= 0.9:
@@ -200,6 +223,11 @@ func enemy_steps(delta: float) -> void:
 		if not enemy.alive:
 			continue
 		var spec := enemy.spec
+		enemy.recover_resources(delta)
+		if enemy.conditions.has(&"freeze"):
+			enemy.windup = 0.0
+			enemy.steering = Vector2.ZERO
+			continue
 		enemy.recovery = maxf(enemy.recovery - delta, 0.0)
 		if enemy.windup > 0.0:
 			enemy.windup = maxf(enemy.windup - delta, 0.0)
@@ -237,19 +265,21 @@ func enemy_steps(delta: float) -> void:
 				enemy.facing = desired.normalized()
 			elif clear:
 				enemy.facing = direct
-		enemy.pos = arena.move(enemy.pos, enemy.steering * float(spec.speed) * delta, enemy.radius)
+		enemy.pos = arena.move(enemy.pos, enemy.steering * float(spec.speed) * delta * enemy.move_factor, enemy.radius)
 
 func enemy_attack(enemy: Actor) -> void:
 	var spec := enemy.spec
-	enemy.recovery = spec.recover
+	enemy.recovery = spec.recover / enemy.stats.read(&"cast_speed" if spec.behavior == &"ranged" else &"attack_speed")
 	enemy.swish = 0.31
 	if spec.behavior == &"ranged":
-		combat.enemy_shot(enemy.pos, enemy.strike_direction, spec.damage, enemy.kind)
+		combat.enemy_shot(enemy.pos, enemy.strike_direction, spec.damage, enemy.kind, enemy)
 		return
 	var offset := hero.pos - enemy.pos
 	var cutoff := 0.32 if spec.behavior == &"heavy" else 0.57
 	if offset.length() <= spec.reach + 0.32 and (offset.length_squared() < 0.16 or offset.normalized().dot(enemy.strike_direction) >= cutoff) and arena.line_clear(enemy.pos, hero.pos):
-		combat.damage(hero, spec.damage, {"skill": enemy.kind}, Color("#ff7d77"))
+		var event := combat.make_event(enemy, enemy.kind, &"physical", [&"attack", &"melee", &"physical"])
+		combat.publish(&"cast", event)
+		combat.damage(hero, spec.damage, event, Color("#ff7d77"))
 	var impact := enemy.pos + enemy.strike_direction * float(spec.reach) * 0.66
 	combat.spark(impact, 0.19, Color("#d18a68"), 0.21, 1.0 if spec.behavior == &"heavy" else 0.56)
 
@@ -266,7 +296,11 @@ func set_quality(high: bool) -> void:
 	art.high_quality(high)
 	get_viewport().scaling_3d_scale = 1.0 if high else 0.70
 
-func on_hit(target: Actor, _amount: int, _event: Dictionary) -> void:
+func on_hit(target: Actor, amount: float, event: Dictionary) -> void:
+	if target != hero:
+		focused_enemy = target
+	if training != null and target == training.dummy:
+		training.record(combat.clock, amount, event)
 	if target == hero:
 		damage_flash = 0.19
 		damage_lock = 0.30
@@ -332,6 +366,10 @@ func _process(delta: float) -> void:
 	combat.animate(delta)
 	damage_flash = maxf(0.0, damage_flash - delta)
 	hud.update_combat(hero.health, hero.maximum, combat.cooldowns, damage_flash)
+	hud.cooldown_spans = combat.cooldown_spans
+	hud.mana = hero.mana
+	hud.max_mana = hero.stats.read(&"mana")
+	hud.shield = hero.shield
 	if stress_size > 0:
 		sample_performance(Time.get_ticks_usec())
 	diagnostics += delta
@@ -362,7 +400,20 @@ func update_camera(delta: float) -> void:
 	camera.position = camera_anchor + Vector3(0.0, 19.0, 18.4)
 	camera.size = 23.0 if stress_size else 20.6
 
+func training_action(action: StringName, index: int) -> void:
+	if training == null or not outcome.is_empty():
+		return
+	training.command(action, index, hero, combat)
+	refresh_hud()
+	publish_probe()
+
+func record_probe_event(kind: StringName, _event: Dictionary) -> void:
+	probe_events[kind] = probe_events.get(kind, 0) + 1
+
 func refresh_hud() -> void:
+	hud.training_view = training.display(combat.clock, hero) if training != null else {}
+	hud.player_conditions = hero.conditions.duplicate()
+	hud.enemy_conditions = focused_enemy.conditions.duplicate() if is_instance_valid(focused_enemy) and focused_enemy.alive else {}
 	hud.update_status(arena.room_name(hero.pos.x), wave, living, embers, stress_size)
 	hud.update_diagnostics(Engine.get_frames_per_second(), living, combat.projectile_count(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 
@@ -370,4 +421,6 @@ func publish_probe() -> void:
 	if not browser_probe or hero == null:
 		return
 	var state := {"version":ProjectSettings.get_setting("application/config/version"), "position":[hero.pos.x, hero.pos.y], "movement":[hud.movement().x, hud.movement().y], "health":hero.health, "enemies":living, "projectiles":combat.projectile_count(), "cooldowns":combat.cooldowns, "last_chain_hits":combat.last_chain_hits, "kills":kills, "mode":stress_size, "outcome":outcome, "touch":not hud.mouse_mode, "width":get_viewport().get_visible_rect().size.x, "height":get_viewport().get_visible_rect().size.y, "quality":hud.quality, "facing":[hero.facing.x,hero.facing.y], "fps":Engine.get_frames_per_second(), "samples":perf_samples, "frames":Engine.get_process_frames(), "draws":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)}
+	state.merge({"mana": hero.mana, "training": hud.training_view, "events": probe_events,
+		"audio": combat.media.probe_cues, "icons": hud.combat_icons.size(), "effects": combat.visible_effect_count(), "particles": combat.probe_particle_count})
 	JavaScriptBridge.eval("window.__M01 = " + JSON.stringify(state))

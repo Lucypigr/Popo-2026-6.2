@@ -1,8 +1,7 @@
-# M01 交接
+# M02 交接
 
-- 版本 v0.1.1，暫名《餘燼地窖》。Godot 4.7.2 stable、GDScript、Compatibility、固定正交鏡頭、單執行緒 Web。
-- 從「進入地窖」開始三波戰鬥。PC 使用鍵鼠，手機橫向在左下方拖曳移動，並使用四個技能鍵。三種敵人走位、預警、攻擊、死亡，支援掉落、拾取及重開。
-- 從右上角「效能測試」選 25／50／100 隻實際敵人。「畫質」可關閉局部光源、降低特效與遠距動畫，並降低 3D 畫面解析比例。「返回冒險」重開正式波次。
-- Godot Web Release 匯出及 76 項回歸通過。觸控、WASD、碰撞、戰鬥與重開驗收見 docs/DEVLOG.md。iPhone Safari 真機操作及效能待驗證。
-- GitHub Pages 已部署 v0.1.1，正式站 `version.txt` 為 `f77b413`。正式站資源與觸控移動已複驗。尚未找到對應的既有 Notion 專案頁。 [正式遊戲](https://lucypigr.github.io/Popo-2026-6.2/) · [部署紀錄](https://github.com/Lucypigr/Popo-2026-6.2/actions/runs/49722863672)
-- M02 從 `game/catalog.gd`、`game/combat.gd` 與 `game/actor.gd` 開始，擴充攻防屬性、抗性、暴擊及異常狀態。M03 再加入寶石修飾及串連。保留既有 ID、事件順序、冷卻和觸控行為。
+- 版本 v0.2.0《餘燼地窖》。Godot 4.7.2 stable、GDScript、Compatibility、固定正交鏡頭、手機橫向及單執行緒 Web。
+- 「進入地窖」保留三區三波、四個技能與原有觸控操作。新增屬性、資源、五系傷害、暴擊與防禦結算、六種異常以及圖示和音效。詳見 DESIGN.md、ASSET_CREDITS.md。
+- 右上角「效能測試」保留 25／50／100 隻。面板的「戰鬥測試場」可調整角色／木樁屬性、測異常及看 DPS。測試時的資料隨這一局結束。
+- M03 從 `game/combat.gd` 的 `set_cast_modifier`、`combat_event`、`request_trigger` 接手。技能 ID 與標籤在 `game/catalog.gd`。傷害與異常算法在 `game/damage_rules.gd` 及 `game/ailments.gd`。
+- 完整回歸、效能、正式部署結果記在 docs/DEVLOG.md。iPhone Safari 實機效能與音效輸出仍待驗證。尚未找到對應 Notion 專案頁。 [正式遊戲](https://lucypigr.github.io/Popo-2026-6.2/)

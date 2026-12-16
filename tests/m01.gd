@@ -152,6 +152,8 @@ func touch(index: int, pressed: bool, point: Vector2, canceled: bool = false) ->
 
 func setup_targets(points: Array[Vector2]) -> void:
 	game.start_run()
+	# M01 asserts geometry and legacy base damage using neutral M02 combat attributes.
+	game.hero.stats.set_modifier(&"geometry_fixture", {&"critical": {"flat": -1.0}})
 	for enemy in game.enemies:
 		game.actors.remove_child(enemy)
 		enemy.queue_free()
@@ -162,5 +164,6 @@ func setup_targets(points: Array[Vector2]) -> void:
 		var enemy := Actor.new()
 		game.actors.add_child(enemy)
 		enemy.setup(game.art, "cryptmaul", Catalog.ENEMIES.cryptmaul, point)
+		enemy.stats.configure({"health": enemy.maximum})
 		game.enemies.append(enemy)
 	game.arena.refresh_buckets(game.enemies)

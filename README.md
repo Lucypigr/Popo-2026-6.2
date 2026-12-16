@@ -1,6 +1,6 @@
 # 餘燼地窖
 
-原創暗黑奇幻 ARPG。《餘燼地窖》是 M01 原型的暫定名稱。v0.1.1 可探索三個連通戰鬥區，打完三波敵人並收集餘燼與治療掉落。
+原創暗黑奇幻 ARPG。《餘燼地窖》是 M01 原型的暫定名稱。v0.2.0 可探索三個連通戰鬥區，打完三波敵人並收集餘燼與治療掉落。
 
 | 平台 | 操作 |
 | --- | --- |
@@ -22,3 +22,9 @@ python3 -m http.server 8765 --directory build/web
 ```
 
 從 `http://127.0.0.1:8765/` 開啟 Web 版。已安裝 Playwright 和 Chromium 時，可從專案根目錄執行 `node tests/web_movement.cjs` 驗證 Web 操作。Pages 工作流程在 `.github/workflows/web.yml`。版本與驗收看 [HANDOFF.md](HANDOFF.md)，美術來源看 [ASSET_CREDITS.md](ASSET_CREDITS.md)。
+
+## M02 戰鬥測試場
+
+打開右上角「效能測試」，再選「戰鬥測試場」。可對木樁施放技能、查看五秒 DPS、切換角色或木樁屬性，並測試六種異常及普通／菁英／首領的控場差異。用面板按鈕恢復資源、重置冷卻或測試受擊。退出會重開一般冒險。
+
+Godot 回歸另執行 `godot --headless --script tests/m02.gd`。Web 匯出啟動後，使用 Playwright 執行 `node tests/web_combat.cjs`。若 Web 伺服器用 8765，設定 `POPO_WEB_URL=http://127.0.0.1:8765/`。

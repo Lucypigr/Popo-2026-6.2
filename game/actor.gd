@@ -1,4 +1,6 @@
 extends Node3D
+
+const CombatStats = preload("res://game/combat_stats.gd")
 ## Runtime actor state with interchangeable model presentation.
 
 const MODEL_PATHS := {
@@ -13,6 +15,13 @@ var kind: String
 var pos: Vector2
 var health: float
 var maximum: float
+var stats := CombatStats.new()
+var mana := 0.0
+var shield := 0.0
+var conditions: Dictionary = {}
+var move_factor := 1.0
+var exposure := 0.0
+var shield_delay := 0.0
 var alive := true
 var radius := 0.5
 var facing := Vector2.DOWN
@@ -42,8 +51,8 @@ func setup(stage: Node3D, id: String, data: Dictionary, point: Vector2) -> void:
 	art = stage
 	kind = id
 	spec = data
-	maximum = spec.health
-	health = maximum
+	stats.configure(spec)
+	refill()
 	pos = point
 	radius = 0.48 * float(spec.size)
 	var player := id == "wanderer"
@@ -58,8 +67,8 @@ func setup(stage: Node3D, id: String, data: Dictionary, point: Vector2) -> void:
 	form = Node3D.new()
 	add_child(form)
 	form.scale = Vector3.ONE * size
-	var path: String = MODEL_PATHS[id]
-	if ResourceLoader.exists(path):
+	var path: String = MODEL_PATHS.get(id, "")
+	if not path.is_empty() and ResourceLoader.exists(path):
 		var model := (load(path) as PackedScene).instantiate() as Node3D
 		form.add_child(model)
 		imported_anim = find_animation(model)
@@ -81,7 +90,28 @@ func setup(stage: Node3D, id: String, data: Dictionary, point: Vector2) -> void:
 		vitality.hide()
 	sync_view(0, false, true)
 
+func refill() -> void:
+	maximum = stats.read(&"health")
+	health = maximum
+	mana = stats.read(&"mana")
+	shield = stats.read(&"shield")
+	shield_delay = 0.0
+
+func recover_resources(delta: float) -> void:
+	health = minf(maximum, health + stats.read(&"life_regen") * delta)
+	mana = minf(stats.read(&"mana"), mana + stats.read(&"mana_regen") * delta)
+	if shield_delay > 0.0:
+		shield_delay -= delta
+	else:
+		shield = minf(stats.read(&"shield"), shield + stats.read(&"shield_regen") * delta)
+
 func build_original(player: bool) -> void:
+	if kind == "training_dummy":
+		art.piece(form, Vector3(0, 0.16, 0), Vector3(1.38, 0.30, 1.38), Color("#47312f"), "disc")
+		art.piece(form, Vector3(0, 0.85, 0), Vector3(0.22, 1.55, 0.26), Color("#80544c"))
+		art.piece(form, Vector3(0, 1.23, 0.05), Vector3(1.26, 0.76, 0.25), Color("#a56747"))
+		art.piece(form, Vector3(0, 1.26, 0.20), Vector3(0.53, 0.53, 0.10), Color("#e9b87f"), "orb")
+		return
 	var tint: Color = spec.color
 	var dark := tint.darkened(0.45)
 	var pale := tint.lightened(0.24)

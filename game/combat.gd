@@ -1,19 +1,44 @@
 extends Node3D
 ## Shared cast, projectile and hit paths. Hit events carry context for later modifiers.
 
-signal hit_resolved(target, amount: int, event: Dictionary)
+signal hit_resolved(target, amount: float, event: Dictionary)
 signal actor_defeated(target, event: Dictionary)
 signal cast_started(skill_id: String, source, direction: Vector2)
+signal combat_event(kind: StringName, event: Dictionary)
 
 const Catalog = preload("res://game/catalog.gd")
+const Actor = preload("res://game/actor.gd")
+const Rules = preload("res://game/damage_rules.gd")
+const Ailments = preload("res://game/ailments.gd")
+const Context = preload("res://game/combat_context.gd")
+const Media = preload("res://game/battle_media.gd")
 const BOLT_LIMIT := 96
 const EFFECT_LIMIT := 100
 const NUMBER_LIMIT := 36
+const PARTICLE_LIMIT := 16
+const PARTICLE_TEXTURES := {
+	&"physical": preload("res://assets/combat/particles/spark_01.png"),
+	&"fire": preload("res://assets/combat/particles/flare_01.png"),
+	&"cold": preload("res://assets/combat/particles/magic_01.png"),
+	&"lightning": preload("res://assets/combat/particles/spark_01.png"),
+	&"poison": preload("res://assets/combat/particles/smoke_01.png"),
+}
 
 var arena: Node3D
 var art: Node3D
-var hero: Node3D
+var hero: Actor
+var ailments := Ailments.new()
+var rng := RandomNumberGenerator.new()
+var media: Media
+var trigger_queue: Array[Dictionary] = []
+var emitting := false
+var clock := 0.0
+var cast_modifiers: Dictionary = {}
+var particles: Array[Dictionary] = []
+var particle_index := 0
+var probe_particle_count := 0
 var cooldowns: Dictionary = {}
+var cooldown_spans: Dictionary = {}
 var bolts: Array[Dictionary] = []
 var effects: Array[Dictionary] = []
 var numbers: Array[Dictionary] = []
@@ -27,6 +52,8 @@ var hero_immune := false
 func prepare(world_arena: Node3D, stage: Node3D) -> void:
 	arena = world_arena
 	art = stage
+	media = Media.new()
+	add_child(media)
 	for i in BOLT_LIMIT:
 		var node: MeshInstance3D = art.piece(self, Vector3.ZERO, Vector3.ONE, Color.WHITE, "orb", true)
 		node.hide()
@@ -35,6 +62,14 @@ func prepare(world_arena: Node3D, stage: Node3D) -> void:
 		var node: MeshInstance3D = art.piece(self, Vector3.ZERO, Vector3.ONE, Color.WHITE, "block", true)
 		node.hide()
 		effects.append({"node":node, "life":0.0})
+	for i in PARTICLE_LIMIT:
+		var sprite := Sprite3D.new()
+		sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sprite.shaded = false
+		sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sprite.hide()
+		add_child(sprite)
+		particles.append({"node": sprite, "life": 0.0})
 	for i in NUMBER_LIMIT:
 		var node := Label3D.new()
 		node.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -47,13 +82,24 @@ func prepare(world_arena: Node3D, stage: Node3D) -> void:
 		add_child(node)
 		numbers.append({"node":node, "life":0.0})
 
-func reset(player: Node3D) -> void:
+func reset(player: Actor) -> void:
 	hero = player
+	ailments.reset()
+	trigger_queue.clear()
+	cast_modifiers.clear()
+	for entry in particles:
+		entry.life = 0.0
+		entry.node.hide()
+	rng.seed = 19127
+	clock = 0.0
+	probe_particle_count = 0
 	cooldowns.clear()
+	cooldown_spans.clear()
 	last_chain_hits = 0
 	hero_immune = false
 	for bolt in bolts:
 		bolt.space = 0.0
+		bolt.erase("event")
 		bolt.node.hide()
 	for fx in effects:
 		fx.life = 0.0
@@ -66,9 +112,16 @@ func cooldown(id: String) -> float:
 	return cooldowns.get(id, 0.0)
 
 func cast(id: String, aim: Vector2, manual: bool) -> bool:
-	if not hero.alive or not Catalog.SKILLS.has(id) or cooldown(id) > 0.0:
+	if emitting:
+		return false
+	return cast_internal(id, aim, manual, Context.new(), 0)
+
+func cast_internal(id: String, aim: Vector2, manual: bool, context: Context, depth: int) -> bool:
+	if not hero.alive or hero.conditions.has(&"freeze") or not Catalog.SKILLS.has(id) or cooldown(id) > 0.0:
 		return false
 	var spec: Dictionary = Catalog.SKILLS[id]
+	if hero.mana < float(spec.mana):
+		return false
 	var direction: Vector2 = aim.normalized() if manual else hero.facing
 	if direction.is_zero_approx():
 		direction = hero.facing
@@ -81,20 +134,95 @@ func cast(id: String, aim: Vector2, manual: bool) -> bool:
 		available = find_bolt()
 		if available < 0:
 			return false
-	cooldowns[id] = spec.cooldown
+	var tempo := hero.stats.read(&"attack_speed" if &"attack" in spec.tags else &"cast_speed")
+	cooldowns[id] = maxf(0.08, float(spec.cooldown) / tempo)
+	cooldown_spans[id] = cooldowns[id]
+	hero.mana -= float(spec.mana)
 	hero.facing = direction
-	hero.swish = 0.29
-	cast_serial += 1
-	var event := {"id": cast_serial, "skill": id, "element": spec.element, "tags": spec.tags}
+	hero.swish = 0.29 / tempo
+	var event := make_event(hero, id, spec.element, spec.tags, context, depth)
+	event["ailments"] = spec.ailments
+	apply_cast_modifiers(id, event)
+	event["cooldown"] = cooldowns[id]
+	publish(&"cast", event)
+	media.play(&"cast")
+	element_burst(hero.pos + direction * 0.75, spec.element, spec.color, 0.70)
 	match spec.kind:
 		&"arc":
 			arc(spec, direction, event)
 		&"projectile":
 			launch(available, hero.pos, direction, spec.speed, spec.reach, spec.power, spec.color, true, event)
-			spark(hero.pos + direction * 0.72, 1.0, spec.color, 0.13, 0.52)
 		&"chain":
 			chain(spec, direction, manual, event)
 	cast_started.emit(id, hero, direction)
+	return true
+
+## A contributor owns one slot per skill. Calling again with the same ID replaces it.
+func set_cast_modifier(skill: String, contributor: StringName, modifier: Dictionary) -> bool:
+	if not Catalog.SKILLS.has(skill):
+		return false
+	var registered: Dictionary = cast_modifiers.get(skill, {})
+	if modifier.is_empty():
+		registered.erase(contributor)
+	else:
+		registered[contributor] = modifier.duplicate(true)
+	cast_modifiers[skill] = registered
+	return true
+
+func apply_cast_modifiers(skill: String, event: Dictionary) -> void:
+	var registered: Dictionary = cast_modifiers.get(skill, {})
+	if registered.is_empty():
+		return
+	var order := registered.keys()
+	order.sort()
+	event["tags"] = event.tags.duplicate()
+	event["ailments"] = event.ailments.duplicate()
+	for id in order:
+		var edit: Dictionary = registered[id]
+		for key in ["flat", "increased_by_type"]:
+			var sum: Dictionary = event.get(key, {})
+			for kind in edit.get(key, {}):
+				sum[kind] = float(sum.get(kind, 0.0)) + float(edit[key][kind])
+			event[key] = sum
+		for key in ["more", "conversions"]:
+			var entries: Array = event.get(key, [])
+			entries.append_array(edit.get(key, []))
+			event[key] = entries
+		for key in ["tags", "ailments"]:
+			for value in edit.get(key, []):
+				if not value in event[key]:
+					event[key].append(value)
+		event["increased"] = float(event.get("increased", 0.0)) + float(edit.get("increased", 0.0))
+		if edit.has("mix"):
+			event["mix"] = edit.mix
+
+func make_event(source: Actor, id: String, element: StringName, tags: Array, context: Context = null, depth: int = 0) -> Dictionary:
+	cast_serial += 1
+	return {"id": cast_serial, "skill": id, "element": element, "tags": tags, "source": source,
+		"source_id": source.get_instance_id() if is_instance_valid(source) else 0,
+		"source_kind": source.kind if is_instance_valid(source) else "",
+		"offense": source.stats.values.duplicate() if is_instance_valid(source) else {},
+		"context": context if context != null else Context.new(), "depth": depth}
+
+func publish(kind: StringName, event: Dictionary) -> void:
+	if not combat_event.has_connections():
+		return
+	var previous := emitting
+	emitting = true
+	combat_event.emit(kind, event.duplicate(true))
+	emitting = previous
+
+## M03 can subscribe to combat_event and request deferred casts using the originating result.
+func request_trigger(event: Dictionary, skill: String, direction: Vector2) -> bool:
+	var context := event.get("context") as Context
+	var depth := int(event.get("depth", 0)) + 1
+	if context == null or event.get("source_id", -1) != hero.get_instance_id():
+		return false
+	if not Catalog.SKILLS.has(skill) or trigger_queue.size() >= Context.MAX_TRIGGERS:
+		return false
+	if not context.reserve(hero.get_instance_id(), skill, int(event.get("target_id", 0)), depth):
+		return false
+	trigger_queue.append({"id": skill, "direction": direction, "context": context, "depth": depth})
 	return true
 
 func arc(spec: Dictionary, direction: Vector2, event: Dictionary) -> void:
@@ -149,10 +277,13 @@ func nearest(origin: Vector2, reach: float, visited: Dictionary, direction: Vect
 			selected = target
 	return selected
 
-func enemy_shot(from: Vector2, direction: Vector2, power: float, id: String) -> void:
+func enemy_shot(from: Vector2, direction: Vector2, power: float, id: String, source: Actor = null) -> void:
 	var slot := find_bolt()
 	if slot >= 0:
-		launch(slot, from, direction, 9.5, 12.3, power, Color("#f18eb8"), false, {"id": -1, "skill": id, "element": &"shadow"})
+		var event := make_event(source, id, &"poison", [&"spell", &"projectile", &"poison"])
+		event["ailments"] = [&"poison"]
+		publish(&"cast", event)
+		launch(slot, from, direction, 9.5, 12.3, power, Color("#b5d46d"), false, event)
 
 func find_bolt() -> int:
 	for index in bolts.size():
@@ -170,6 +301,12 @@ func launch(index: int, start: Vector2, direction: Vector2, speed: float, reach:
 	bolt.node.show()
 
 func tick(delta: float) -> void:
+	clock += delta
+	ailments.tick(delta, apply_periodic, expire_ailment)
+	var pending := trigger_queue
+	trigger_queue = []
+	for request in pending:
+		cast_internal(request.id, request.direction, not request.direction.is_zero_approx(), request.context, request.depth)
 	for id in cooldowns:
 		cooldowns[id] = maxf(float(cooldowns[id]) - delta, 0.0)
 	for bolt in bolts:
@@ -201,8 +338,19 @@ func tick(delta: float) -> void:
 			bolt.pos = next
 			bolt.node.position = Vector3(next.x, 0.82, next.y)
 		bolt.node.visible = bolt.space > 0.0
+		if bolt.space <= 0.0:
+			bolt.erase("event")
 
 func animate(delta: float) -> void:
+	for entry in particles:
+		if entry.life <= 0.0:
+			continue
+		entry.life = maxf(0.0, entry.life - delta)
+		entry.node.visible = entry.life > 0.0
+		if entry.node.visible:
+			var remaining := float(entry.life) / float(entry.total)
+			entry.node.modulate.a = remaining * 0.65
+			entry.node.scale = Vector3.ONE * float(entry.size) * (1.5 - remaining * 0.5)
 	for fx in effects:
 		if fx.life <= 0.0:
 			continue
@@ -219,28 +367,161 @@ func animate(delta: float) -> void:
 		number.node.position.y += delta * 1.85
 		number.node.modulate.a = clampf(number.life * 2.6, 0.0, 1.0)
 
-func damage(target: Node3D, power: float, event: Dictionary, color: Color) -> void:
-	if not target.alive or power <= 0 or (target == hero and hero_immune):
+func damage(target: Actor, power: float, event: Dictionary, color: Color) -> void:
+	if emitting or power <= 0.0:
 		return
-	var amount := maxi(1, roundi(power))
-	target.health = maxf(target.health - amount, 0.0)
-	target.flash = 0.105
-	spark(target.pos, 0.99, color, 0.17, 0.44 * float(target.spec.size))
-	if high_quality or target == hero:
-		var number := numbers[number_index]
-		number_index = (number_index + 1) % NUMBER_LIMIT
-		number.life = 0.64
-		number.node.text = str(amount)
-		number.node.modulate = color.lightened(0.34)
-		number.node.position = Vector3(target.pos.x, 1.65 * float(target.spec.size), target.pos.y)
-		number.node.show()
-	hit_resolved.emit(target, amount, event)
+	var element: StringName = event.get("element", &"physical")
+	var components: Dictionary = event.get("mix", {})
+	var packet := {element: power}
+	if not components.is_empty():
+		packet.clear()
+		for kind: StringName in components:
+			packet[kind] = power * float(components[kind])
+	resolve_damage(target, Rules.build(packet, event, event.get("offense", {})), event, color)
+
+func resolve_damage(target: Actor, packet: Dictionary, event: Dictionary, color: Color) -> void:
+	if not target.alive or packet.is_empty() or (target == hero and hero_immune):
+		return
+	var dot: bool = event.get("dot", false)
+	var offense: Dictionary = event.get("offense", {})
+	var rolls := Vector3.ONE if dot else Vector3(rng.randf(), rng.randf(), rng.randf())
+	var result := Rules.resolve(packet, offense, target.stats, dot, rolls, target.exposure)
+	var absorbed := minf(target.shield, result.amount)
+	target.shield -= absorbed
+	var remaining := float(result.amount) - absorbed
+	var health_loss := remaining if target.kind == "training_dummy" else minf(target.health, remaining)
+	target.health = maxf(1.0 if target.kind == "training_dummy" else 0.0, target.health - health_loss)
+	if result.amount > 0:
+		target.shield_delay = 2.0
+	var impact := event.duplicate()
+	impact.merge(result, true)
+	impact["target_id"] = target.get_instance_id()
+	impact["target"] = target
+	impact["absorbed"] = absorbed
+	impact["health_loss"] = health_loss
+	if not dot:
+		publish(&"evade" if result.evaded else &"hit", impact)
+	if result.critical:
+		publish(&"critical", impact)
+	if result.blocked:
+		publish(&"block", impact)
+	if result.evaded or result.amount <= 0.0:
+		return
+	var source: Variant = event.get("source")
+	if not dot and is_instance_valid(source) and source.alive and source != target:
+		source.health = minf(source.maximum, source.health + health_loss * float(offense.get(&"life_steal", 0.0)))
+	publish(&"hurt", impact)
+	hit_resolved.emit(target, result.amount, impact)
+	if not dot:
+		present_hit(target, result, color)
 	if target.health <= 0.0:
 		target.alive = false
 		target.windup = 0.0
 		target.recovery = 0.0
+		ailments.clear(target)
 		spark(target.pos, 0.31, color.lightened(0.20), 0.29, 1.21)
-		actor_defeated.emit(target, event)
+		publish(&"kill", impact)
+		actor_defeated.emit(target, impact)
+	elif not dot:
+		apply_hit_ailments(target, packet, impact)
+
+func apply_hit_ailments(target: Actor, packet: Dictionary, event: Dictionary) -> void:
+	for id: StringName in event.get("ailments", []):
+		var rule: Dictionary = Ailments.RULES.get(id, {})
+		if rule.is_empty():
+			continue
+		var base: float = packet.get(rule.type, 0.0)
+		if base <= 0.0 or (id in [&"freeze", &"bleed"] and not event.critical):
+			continue
+		var strength: float = base * float(rule.scale) if rule.scale > 0 else 0.30
+		if id == &"shock":
+			strength = 0.18
+		if id == &"freeze":
+			strength = 1.0
+		apply_ailment(target, id, strength, event)
+
+func apply_ailment(target: Actor, id: StringName, strength: float, event: Dictionary) -> bool:
+	if emitting:
+		return false
+	var attribution := event.duplicate()
+	attribution.erase("target")
+	if not ailments.apply(target, id, strength, attribution):
+		return false
+	var info := {"ailment": id, "target": target, "target_id": target.get_instance_id(), "stacks": target.conditions[id]}
+	info.merge(attribution)
+	publish(&"ailment", info)
+	var rule: Dictionary = Ailments.RULES[id]
+	element_burst(target.pos, rule.type, rule.color, 0.82)
+	return true
+
+func apply_periodic(target: Actor, id: StringName, kind: StringName, power: float, cause: Dictionary) -> void:
+	var event := cause.duplicate()
+	event["element"] = kind
+	event["dot"] = true
+	event["tags"] = [&"dot", kind]
+	event["ailment"] = id
+	resolve_damage(target, {kind: power}, event, Ailments.RULES[id].color)
+
+func expire_ailment(target: Actor, id: StringName) -> void:
+	publish(&"ailment_expired", {"target": target, "target_id": target.get_instance_id(), "ailment": id})
+
+func present_hit(target: Actor, result: Dictionary, color: Color) -> void:
+	target.flash = 0.105
+	var cue: StringName = &"block" if result.blocked else &"critical" if result.critical else &"hit"
+	if target == hero or (target.pos.distance_squared_to(hero.pos) < 144.0 and (high_quality or cue != &"hit")):
+		media.play(cue)
+	if result.blocked:
+		element_burst(target.pos, &"cold", Color("#d8e6ff"), 1.05)
+	else:
+		spark(target.pos, 0.99, color, 0.17, (0.70 if result.critical else 0.44) * float(target.spec.size))
+	if high_quality or target == hero:
+		var number := numbers[number_index]
+		number_index = (number_index + 1) % NUMBER_LIMIT
+		number.life = 0.64
+		number.node.font_size = 60 if result.critical else 46
+		number.node.text = "%s%d" % ["!" if result.critical else "", roundi(result.amount)]
+		number.node.modulate = (Color("#d8e6ff") if result.blocked else color.lightened(0.34))
+		number.node.position = Vector3(target.pos.x, 1.65 * float(target.spec.size), target.pos.y)
+		number.node.show()
+
+func element_burst(at: Vector2, element: StringName, color: Color, size: float) -> void:
+	if not high_quality:
+		spark(at, 0.74, color, 0.15, size * 0.51)
+		return
+	var height := 0.43 if element == &"cold" else 0.80
+	var texture: Texture2D = PARTICLE_TEXTURES.get(element)
+	if texture != null:
+		var entry := particles[particle_index]
+		particle_index = (particle_index + 1) % PARTICLE_LIMIT
+		var sprite: Sprite3D = entry.node
+		sprite.texture = texture
+		sprite.pixel_size = 1.32 / float(texture.get_width())
+		sprite.position = Vector3(at.x, height, at.y)
+		sprite.modulate = Color(color, 0.65)
+		sprite.scale = Vector3.ONE * size
+		entry.life = 0.36 if element == &"poison" else 0.25
+		entry.total = entry.life
+		entry.size = size
+		sprite.show()
+		if media.probe_enabled:
+			probe_particle_count += 1
+	var count := 3 if element in [&"physical", &"fire"] else 5
+	for i in count:
+		var heading := Vector2.from_angle(i * TAU / count)
+		var spot := at + heading * size * 0.39
+		match element:
+			&"lightning":
+				beam(at, spot + heading * 0.38, height + i * 0.04, color, 0.13, 0.075)
+			&"cold":
+				var shard := effect(spot, height, color, 0.25, Vector3(0.13, 0.43, 0.13) * size, "block")
+				shard.rotation.z = -0.55 + i * 0.24
+			&"poison":
+				spark(spot, height + (i % 2) * 0.26, color, 0.34, 0.33 * size)
+			&"fire":
+				var flame := effect(spot, height, color, 0.21, Vector3(0.24, 0.64, 0.24) * size, "block")
+				flame.rotation.z = -0.28 + i * 0.28
+			_:
+				beam(spot, spot + heading * 0.30, height, color, 0.12, 0.075)
 
 func beam(from: Vector2, to: Vector2, height: float, color: Color, life: float, width: float) -> void:
 	var point := (from + to) * 0.5
@@ -272,4 +553,10 @@ func projectile_count() -> int:
 	var count := 0
 	for bolt in bolts:
 		count += int(bolt.space > 0.0)
+	return count
+
+func visible_effect_count() -> int:
+	var count := 0
+	for entry in effects:
+		count += int(entry.life > 0.0)
 	return count

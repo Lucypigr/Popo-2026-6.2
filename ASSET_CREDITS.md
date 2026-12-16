@@ -9,3 +9,16 @@
 | 地磚、柱體、符文、特效與備用角色 | 專案程式內生成 | M01 原型美術 |
 
 Quaternius 兩項來源的公開下載端回傳配額錯誤，M01 實際匯入 KayKit 的合法替代素材。M01 的第三方角色與場景為可操作原型美術，正式風格安排在 M14。`tools/fetch_m01_art.py` 僅讀取核對過 SHA-256 的封存與指定成員。可用 `--cache` 傳入三份來源 ZIP。
+
+## M02 戰鬥素材
+
+| 用途 | 製作者與上游檔名 | 來源及授權 |
+| --- | --- | --- |
+| 流血、冰緩、冰凍、感電、中毒 | Lorc：`bleeding-wound.svg`、`snowflake-1.svg`、`frozen-orb.svg`、`lightning-trio.svg`、`poison-bottle.svg` | [Game-icons.net](https://game-icons.net/about.html)，[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| 燃燒 | Carl Olsen：`flame.svg` | [Game-icons.net](https://game-icons.net/about.html)，CC BY 3.0 |
+| 物理、冰霜、毒素傷害 | Lorc：`broadsword.svg`、`ice-cube.svg`、`fizzing-flask.svg` | [Game-icons.net](https://game-icons.net/about.html)，CC BY 3.0 |
+| 火焰、閃電傷害 | Sbed：`fire.svg`、`electric.svg` | [Game-icons.net](https://game-icons.net/about.html)，CC BY 3.0 |
+| 元素特效 | Kenney：`flare_01.png`、`magic_01.png`、`smoke_01.png`、`spark_01.png` | [Kenney Particle Pack 原作者在 OpenGameArt 的發布](https://opengameart.org/content/particle-pack-80-sprites)，CC0 |
+| 命中、暴擊、格擋、施法 | Kenney：`hit-light.ogg`、`hit-heavy.ogg`、`shield.ogg`、`projectile.ogg` | [CC0 素材鏡像逐項清單](https://github.com/blancmathis/Super_Bash_Folds/blob/1028a3b739ef54efdcbe5a2ef0ad1714fe569c47/public/assets/audio/LICENSES.md)，[Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) 等來源 |
+
+圖示來自 [Game-icons 上游固定版本](https://github.com/game-icons/icons/tree/82d948812bfe3f269ef8f731dcdb07b08160edc4)，移除底色並調整匯入尺寸。遊戲即時套色。粒子原檔保留，遊戲內調整尺寸、顏色和生命週期。Kenney 音效直連回傳 403，改用保留 CC0 署名的鏡像 OGG，未重新編碼。聲音在遊戲內調整音量，最多同時播放六路。M02 使用的素材皆屬原型美術。`tools/fetch_m02_art.py` 以固定版本、大小上限及 SHA-256 驗證必要檔案。

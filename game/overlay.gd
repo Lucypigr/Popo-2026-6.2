@@ -4,9 +4,14 @@ extends Control
 signal cast_requested(id: String, direction: Vector2, mode: int)
 signal restart_requested(count: int)
 signal quality_changed(high: bool)
+signal training_action(action: StringName, index: int)
 
 enum { AUTO, MOUSE, TOUCH }
 const Catalog = preload("res://game/catalog.gd")
+const Media = preload("res://game/battle_media.gd")
+const Training = preload("res://game/training.gd")
+const Ailments = preload("res://game/ailments.gd")
+const Stats = preload("res://game/combat_stats.gd")
 const GOLD := Color("#caa47c")
 const IVORY := Color("#f4e2c6")
 const MUTE := Color("#b4a7a9")
@@ -27,6 +32,21 @@ const QUALITY_BUTTON := Rect2(894, 25, 111, 36)
 const RESTART_BUTTON := Rect2(479, 364, 194, 48)
 const BENCH_BUTTONS := [Rect2(845, 123, 80, 31), Rect2(937, 123, 80, 31), Rect2(1029, 123, 80, 31)]
 const RUN_BUTTON := Rect2(845, 163, 264, 32)
+const TEST_BUTTON := Rect2(845, 203, 264, 32)
+const TRAIN_PANEL := Rect2(25, 103, 349, 286)
+const TRAIN_CONTROLS := [
+	[Rect2(39, 150, 39, 32), &"previous", 0, "<"],
+	[Rect2(320, 150, 39, 32), &"next", 0, ">"],
+	[Rect2(39, 190, 59, 31), &"adjust", -1, "-"],
+	[Rect2(299, 190, 60, 31), &"adjust", 1, "+"],
+	[Rect2(108, 190, 85, 31), &"target", 0, ""],
+	[Rect2(203, 190, 86, 31), &"rank", 0, ""],
+	[Rect2(39, 276, 100, 32), &"refill", 0, "生命法力"],
+	[Rect2(149, 276, 100, 32), &"cooldown", 0, "冷卻重置"],
+	[Rect2(259, 276, 100, 32), &"impact", 0, "試受擊"],
+	[Rect2(249, 319, 110, 32), &"clear", 0, "清空統計"],
+	[Rect2(249, 354, 110, 27), &"exit", 0, "返回冒險"],
+]
 const FONT_PATH := "res://assets/fonts/Interface.otf"
 const TITLE_PATH := "res://assets/fonts/Title.otf"
 
@@ -52,6 +72,14 @@ var aiming := -1
 var aim_vector := Vector2.ZERO
 var current_health := 1.0
 var max_health := 1.0
+var mana := 0.0
+var max_mana := 1.0
+var shield := 0.0
+var combat_icons: Dictionary = {}
+var training_view: Dictionary = {}
+var player_conditions: Dictionary = {}
+var enemy_conditions: Dictionary = {}
+var cooldown_spans: Dictionary = {}
 var cooldowns: Dictionary = {}
 var damage_flash := 0.0
 var room := ""
@@ -72,6 +100,7 @@ var results_embers := 0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	combat_icons = Media.load_icons()
 	typeface = load(FONT_PATH) if ResourceLoader.exists(FONT_PATH) else ThemeDB.fallback_font
 	title_face = load(TITLE_PATH) if ResourceLoader.exists(TITLE_PATH) else typeface
 	get_viewport().size_changed.connect(interrupt_input)
@@ -273,8 +302,24 @@ func interface_press(point: Vector2, mouse: bool) -> bool:
 		if RUN_BUTTON.has_point(point):
 			restart_requested.emit(0)
 			return true
-		if Rect2(830, 75, 294, 174).has_point(point):
+		if TEST_BUTTON.has_point(point):
+			restart_requested.emit(-1)
 			return true
+		if Rect2(830, 75, 294, 218).has_point(point):
+			return true
+	if not training_view.is_empty() and TRAIN_PANEL.has_point(point):
+		for control in TRAIN_CONTROLS:
+			if control[0].has_point(point):
+				if control[1] == &"exit":
+					restart_requested.emit(0)
+				else:
+					training_action.emit(control[1], control[2])
+				return true
+		for i in Ailments.IDS.size():
+			if ailment_button(i).has_point(point):
+				training_action.emit(&"ailment", i)
+				return true
+		return true
 	if mouse:
 		var slot := ability_at(point)
 		if slot >= 0:
@@ -327,6 +372,10 @@ func _draw() -> void:
 	shade_edge()
 	draw_header()
 	draw_vitals()
+	draw_conditions(player_conditions, Vector2(367, 523), "自身")
+	draw_conditions(enemy_conditions, Vector2(470, 68), "目標")
+	if not training_view.is_empty():
+		draw_training()
 	if not mouse_mode:
 		draw_joystick()
 	for index in ATTACK_POINTS.size():
@@ -365,30 +414,51 @@ func draw_header() -> void:
 	write("餘燼地窖", Vector2(77, 56), 26, IVORY, title_face)
 	write(room, Vector2(78, 77), 12, MUTE)
 	panel(Rect2(465, 23, 222, 41), PANEL, EDGE)
-	centered("敵群 %d / 3    ·    剩餘 %d" % [wave, living] if stress == 0 else "壓力測試    ·    剩餘 %d" % living, Vector2(576, 49), 16, IVORY)
+	var activity := "敵群 %d / 3    ·    剩餘 %d" % [wave, living] if stress == 0 else "壓力測試    ·    剩餘 %d" % living
+	centered(activity if training_view.is_empty() else "木樁 · 戰鬥測試場", Vector2(576, 49), 16, IVORY)
 	button(QUALITY_BUTTON, "畫質 · 高" if quality else "畫質 · 低", false)
 	button(LAB_BUTTON, "效能測試", lab_open)
 
 func draw_vitals() -> void:
 	var box := Rect2(347, 552, 453, 73)
 	panel(box, PANEL, EDGE)
-	write("生命", Vector2(368, 578), 15, IVORY)
-	var value := "%d / %d" % [int(current_health), int(max_health)]
-	write(value, Vector2(421, 578), 15, Color("#e7b7ad"))
-	var hp := Rect2(369, 588, 290, 13)
-	draw_rect(hp, Color("#422835"))
-	var fill := hp
-	fill.size.x *= clampf(current_health / maxf(max_health, 1.0), 0.0, 1.0)
-	if fill.size.x > 0.0:
-		draw_rect(fill, Color("#a84e50"))
-		draw_rect(Rect2(fill.position, Vector2(fill.size.x, 2)), Color("#dc8774"))
-	draw_rect(hp, Color("#784a58"), false, 1)
+	write("生命", Vector2(368, 573), 14, IVORY)
+	write("%d / %d" % [int(current_health), int(max_health)], Vector2(413, 573), 14, Color("#efb5ac"))
+	if shield > 0.0:
+		write("護盾 %d" % int(shield), Vector2(567, 573), 13, Color("#b8ddff"))
+	resource_bar(Rect2(369, 579, 290, 8), current_health, max_health, Color("#bb5d5e"))
+	write("法力", Vector2(368, 607), 14, IVORY)
+	write("%d / %d" % [int(mana), int(max_mana)], Vector2(413, 607), 14, Color("#a8ccef"))
+	resource_bar(Rect2(484, 597, 175, 8), mana, max_mana, Color("#557eba"))
 	draw_line(Vector2(678, 568), Vector2(678, 607), EDGE, 1)
 	draw_circle(Vector2(704, 585), 8, Color("#4d3134"))
 	draw_colored_polygon(PackedVector2Array([Vector2(704, 575), Vector2(711, 585), Vector2(704, 593), Vector2(697, 585)]), Color("#e5ae6e"))
 	write("餘燼 %d" % embers, Vector2(721, 592), 17, IVORY)
 	var prompt := "WASD 移動 · 左鍵攻擊 · Q / E / R 施法" if mouse_mode else "點按自動瞄準 · 拖曳技能手動瞄準"
 	centered(prompt, Vector2(576, 642), 12, MUTE)
+
+func resource_bar(rect: Rect2, amount: float, maximum: float, color: Color) -> void:
+	draw_rect(rect, color.darkened(0.66))
+	var fill := rect
+	fill.size.x *= clampf(amount / maxf(maximum, 1.0), 0.0, 1.0)
+	if fill.size.x > 0.0:
+		draw_rect(fill, color)
+	draw_rect(rect, color.darkened(0.25), false, 1.0)
+
+func draw_conditions(conditions: Dictionary, at: Vector2, label: String) -> void:
+	if conditions.is_empty():
+		return
+	var box := Rect2(at, Vector2(49 + conditions.size() * 25, 26))
+	panel(box, PANEL, EDGE)
+	write(label, at + Vector2(9, 18), 12, IVORY)
+	var offset := 43.0
+	for id: StringName in Ailments.IDS:
+		if not conditions.has(id):
+			continue
+		draw_combat_icon(id, Rect2(at + Vector2(offset, 4), Vector2(18, 18)), Ailments.RULES[id].color)
+		if conditions[id] > 1:
+			write(str(conditions[id]), at + Vector2(offset + 11, 23), 10, IVORY)
+		offset += 25
 
 func draw_joystick() -> void:
 	draw_circle(stick_center, STICK_RING, Color("#1c1525b9"))
@@ -414,10 +484,15 @@ func draw_skill(index: int) -> void:
 	draw_arc(at, radius, 0.0, TAU, 50, tint.darkened(0.34), 1.9, true)
 	if remaining > 0.0:
 		draw_circle(at, radius - 4, Color("#221824cc"))
-		draw_arc(at, radius, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - remaining / float(spec.cooldown)), 36, tint, 3.5, true)
+		draw_arc(at, radius, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - clampf(remaining / float(cooldown_spans.get(id, spec.cooldown)), 0.0, 1.0)), 36, tint, 3.5, true)
 		centered("%.1f" % remaining, at + Vector2(0, -2), 15, IVORY)
 	else:
-		draw_icon(index, at + Vector2(0, -10), tint)
+		var icon_id := Media.icon_key(spec.element)
+		var icon_color: Color = tint if mana >= float(spec.mana) else tint.darkened(0.55)
+		if combat_icons.has(icon_id):
+			draw_combat_icon(icon_id, Rect2(at + Vector2(-14, -23), Vector2(28, 28)), icon_color)
+		else:
+			draw_icon(index, at + Vector2(0, -10), icon_color)
 	centered(spec.label, at + Vector2(0, 17), 13 if index == 0 else 12, IVORY)
 	if mouse_mode:
 		centered(spec.pc, at + Vector2(0, radius + 15), 11, MUTE)
@@ -437,14 +512,49 @@ func draw_icon(index: int, point: Vector2, tint: Color) -> void:
 			draw_colored_polygon(PackedVector2Array([point + Vector2(1, -14), point + Vector2(-9, 1), point + Vector2(-1, 0), point + Vector2(-5, 13), point + Vector2(11, -5), point + Vector2(3, -3)]), tint)
 
 func draw_lab() -> void:
-	panel(Rect2(830, 75, 294, 174), PANEL, GOLD)
+	panel(Rect2(830, 75, 294, 218), PANEL, GOLD)
 	write("同場敵群", Vector2(846, 108), 16, IVORY, title_face)
 	for i in BENCH_BUTTONS.size():
 		var count: int = [25, 50, 100][i]
 		button(BENCH_BUTTONS[i], str(count), stress == count)
-	button(RUN_BUTTON, "返回冒險", stress == 0)
-	write("%d FPS    ·    投射物 %d    ·    Draw %d" % [fps, bullets, draws], Vector2(844, 215), 13, IVORY)
-	write("CPU %.1f ms    ·    GPU 無計時" % cpu, Vector2(844, 236), 12, MUTE)
+	button(RUN_BUTTON, "返回冒險", stress == 0 and training_view.is_empty())
+	button(TEST_BUTTON, "戰鬥測試場", not training_view.is_empty())
+	write("%d FPS    ·    投射物 %d    ·    Draw %d" % [fps, bullets, draws], Vector2(844, 255), 13, IVORY)
+	write("CPU %.1f ms    ·    GPU 無計時" % cpu, Vector2(844, 276), 12, MUTE)
+
+func ailment_button(index: int) -> Rect2:
+	return Rect2(39 + index * 54, 230, 50, 35)
+
+func draw_combat_icon(id: StringName, rect: Rect2, tint: Color) -> void:
+	var icon: Texture2D = combat_icons.get(id)
+	if icon != null:
+		draw_texture_rect(icon, rect, false, tint)
+
+func draw_training() -> void:
+	panel(TRAIN_PANEL, PANEL, GOLD)
+	write("戰鬥測試場", Vector2(40, 132), 19, IVORY, title_face)
+	write("DPS %.1f" % training_view.dps, Vector2(260, 132), 17, GOLD)
+	for control in TRAIN_CONTROLS:
+		var label: String = control[3]
+		if control[1] == &"target":
+			label = training_view.target
+		elif control[1] == &"rank":
+			label = training_view.rank
+		button(control[0], label, false)
+	centered("%s  %s" % [training_view.attribute, str(snappedf(training_view.value, 0.01))], Vector2(200, 172), 16, IVORY)
+	for i in Ailments.IDS.size():
+		var id: StringName = Ailments.IDS[i]
+		var area := ailment_button(i)
+		panel(area, PANEL, GOLD if training_view.ailments.has(id) else EDGE)
+		draw_combat_icon(id, Rect2(area.position + Vector2(15, 3), Vector2(20, 20)), Ailments.RULES[id].color)
+		centered(Training.AILMENT_NAMES[i], area.position + Vector2(25, 32), 10, IVORY)
+	write("累積傷害 %.0f" % training_view.total, Vector2(40, 338), 15, IVORY)
+	for i in Stats.TYPES.size():
+		var kind: StringName = Stats.TYPES[i]
+		var at := Vector2(41 + i * 40, 351)
+		var tint: Color = [Color("#efcead"), Color("#f8865c"), Color("#96d8e7"), Color("#edc975"), Color("#b0db73")][i]
+		draw_combat_icon(Media.icon_key(kind), Rect2(at, Vector2(19, 19)), tint)
+		write(str(roundi(training_view.types.get(kind, 0.0))), at + Vector2(20, 15), 10, IVORY)
 
 func draw_result() -> void:
 	draw_rect(Rect2(0, 0, 1152, 648), Color("#120e1abb"))

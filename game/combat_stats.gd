@@ -5,7 +5,7 @@ const TYPES := [&"physical", &"fire", &"cold", &"lightning", &"poison"]
 const LIMIT := 1_000_000.0
 const DEFAULTS := {
 	&"health": 1.0, &"mana": 0.0, &"attack_damage": 0.0, &"spell_damage": 0.0,
-	&"attack_speed": 1.0, &"cast_speed": 1.0, &"critical": 0.0, &"critical_multiplier": 1.5,
+	&"attack_speed": 1.0, &"cast_speed": 1.0, &"move_speed": 1.0, &"critical": 0.0, &"critical_multiplier": 1.5,
 	&"armor": 0.0, &"evasion": 0.0, &"block": 0.0, &"block_reduction": 0.65,
 	&"shield": 0.0, &"life_steal": 0.0, &"life_regen": 0.0, &"mana_regen": 0.0,
 	&"shield_regen": 0.0, &"penetration": 0.0, &"status_resist": 0.0, &"control_resist": 0.0,
@@ -15,7 +15,7 @@ const RATE_LIMITS := {
 	&"critical": Vector2(0, 1), &"evasion": Vector2(0, 0.75), &"block": Vector2(0, 0.75),
 	&"block_reduction": Vector2(0, 0.85), &"life_steal": Vector2(0, 0.30),
 	&"penetration": Vector2(0, 1), &"status_resist": Vector2(0, 0.90), &"control_resist": Vector2(0, 0.95),
-	&"attack_speed": Vector2(0.20, 5), &"cast_speed": Vector2(0.20, 5),
+	&"attack_speed": Vector2(0.20, 5), &"cast_speed": Vector2(0.20, 5), &"move_speed": Vector2(0.50, 1.75),
 	&"critical_multiplier": Vector2(1, 5),
 }
 

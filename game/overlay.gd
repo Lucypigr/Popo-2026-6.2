@@ -6,11 +6,13 @@ signal restart_requested(count: int)
 signal quality_changed(high: bool)
 signal training_action(action: StringName, index: int)
 signal gems_changed
+signal gear_requested(id: int)
 
 enum { AUTO, MOUSE, TOUCH }
 const Catalog = preload("res://game/catalog.gd")
 const Gems = preload("res://game/gems.gd")
 const Media = preload("res://game/battle_media.gd")
+const GearPanel = preload("res://game/gear_panel.gd")
 const Training = preload("res://game/training.gd")
 const Ailments = preload("res://game/ailments.gd")
 const Stats = preload("res://game/combat_stats.gd")
@@ -30,6 +32,7 @@ const MOVE_KEYS := [KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_LEFT, KEY_DOWN, KEY_
 const ATTACK_POINTS := [Vector2(1050, 527), Vector2(974, 571), Vector2(963, 486), Vector2(1039, 438)]
 const RADII := [39.0, 31.0, 31.0, 31.0]
 const LAB_BUTTON := Rect2(1015, 25, 110, 36)
+const GEAR_BUTTON := Rect2(693, 25, 72, 36)
 const GEM_BUTTON := Rect2(771, 25, 112, 36)
 const QUALITY_BUTTON := Rect2(894, 25, 111, 36)
 const RESTART_BUTTON := Rect2(479, 364, 194, 48)
@@ -54,6 +57,7 @@ const TRAIN_CONTROLS := [
 const FONT_PATH := "res://assets/fonts/Interface.otf"
 const TITLE_PATH := "res://assets/fonts/Title.otf"
 
+var gear_panel := GearPanel.new()
 var gems: Gems
 var gem_open := false
 var skill_ids: Array = Catalog.SKILL_ORDER.duplicate()
@@ -206,9 +210,43 @@ func cursor_direction(origin: Vector2, camera: Camera3D) -> Vector2:
 	return origin.direction_to(Vector2(cross.x, cross.z))
 
 func auto_attack_held() -> bool:
-	return mouse_attack and not gem_open
+	return mouse_attack and not modal_open()
+
+func modal_open() -> bool:
+	return gem_open or gear_panel.opened
+
+func toggle_gear() -> void:
+	if gear_panel.gear == null:
+		return
+	gear_panel.opened = not gear_panel.opened
+	gem_open = false
+	lab_open = false
+	interrupt_input()
+	if gear_panel.opened:
+		gear_panel.refresh()
+
+func gear_press(point: Vector2) -> void:
+	match gear_panel.press(point):
+		"close":
+			toggle_gear()
+		"equip":
+			gear_requested.emit(gear_panel.selected)
+			gear_panel.refresh()
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_I or (event.physical_keycode == KEY_ESCAPE and gear_panel.opened):
+			toggle_gear()
+			get_viewport().set_input_as_handled()
+			return
+	if gear_panel.opened:
+		if event is InputEventScreenTouch and event.pressed and not event.canceled:
+			use_touch()
+			gear_press(event.position)
+		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and mouse_available():
+			gear_press(event.position)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_G,KEY_ESCAPE]:
 		if event.physical_keycode == KEY_G or gem_open:
 			toggle_gems()
@@ -319,6 +357,9 @@ func touch(event: InputEventScreenTouch) -> void:
 	request_skill(data.slot, offset.normalized(), TOUCH if offset.length() >= 17.0 else AUTO)
 
 func interface_press(point: Vector2, mouse: bool) -> bool:
+	if GEAR_BUTTON.has_point(point):
+		toggle_gear()
+		return true
 	if GEM_BUTTON.has_point(point):
 		toggle_gems()
 		return true
@@ -439,6 +480,8 @@ func _draw() -> void:
 		draw_result()
 	if gem_open:
 		draw_gems()
+	if gear_panel.opened:
+		gear_panel.draw(self)
 
 func shade_edge() -> void:
 	for i in 14:
@@ -459,6 +502,7 @@ func draw_header() -> void:
 	panel(Rect2(465, 23, 222, 41), PANEL, EDGE)
 	var activity := "敵群 %d / 3    ·    剩餘 %d" % [wave, living] if stress == 0 else "壓力測試    ·    剩餘 %d" % living
 	centered(activity if training_view.is_empty() else "木樁 · 戰鬥測試場", Vector2(576, 49), 16, IVORY)
+	button(GEAR_BUTTON, "裝備", gear_panel.opened)
 	button(GEM_BUTTON, "寶石構築台", gem_open)
 	button(QUALITY_BUTTON, "畫質 · 高" if quality else "畫質 · 低", false)
 	button(LAB_BUTTON, "效能測試", lab_open)

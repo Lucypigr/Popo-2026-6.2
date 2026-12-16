@@ -29,3 +29,9 @@ Quaternius 兩項來源的公開下載端回傳配額錯誤，M01 實際匯入 K
 - 五種新技能施法音效：專案原創合成 WAV，不含第三方取樣；由 `tools/make_m03_audio.py` 可重現。沿用原有六路音效池及 Kenney 命中音。
 - 腐蝕矛使用既有錐體網格；裂地擊使用地裂／震波、灰燼領域使用定點火焰環與 Kenney 火焰粒子、旋刃風暴使用跟隨玩家的旋轉斬線、寒霜新星使用徑向晶芒。沿用既有 KayKit 角色動畫與 Kenney 粒子，均由固定物件池呈現。
 - Noto Sans CJK TC／Noto Serif CJK TC（SIL OFL 1.1）重新依 M03 介面文字擴充字形子集。
+
+
+## M04 裝備素材
+
+- 10 件裝備剪影及地面裝備提示為專案原創。剪影由 `game/gear_panel.gd` 繪製，地上掉落沿用共用網格並套用各稀有度色。
+- Noto Sans CJK TC Regular／Noto Serif CJK TC Regular（SIL OFL 1.1）延續原字型，保留原碼位並增加裝備介面所需字形。

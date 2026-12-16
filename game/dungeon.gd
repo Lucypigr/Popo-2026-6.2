@@ -9,6 +9,8 @@ const Overlay = preload("res://game/overlay.gd")
 const Catalog = preload("res://game/catalog.gd")
 const Training = preload("res://game/training.gd")
 const Gems = preload("res://game/gems.gd")
+const Gear = preload("res://game/gear.gd")
+const GearData = preload("res://game/gear_catalog.gd")
 const MAX_HEALTH := 160.0
 const WALK_SPEED := 6.75
 const WAVE_SIZES := [12, 18, 24]
@@ -37,6 +39,10 @@ var stress_size := 0
 var training: Training
 var training_group := false
 var gems := Gems.new()
+var gear := Gear.new()
+var gear_rng := RandomNumberGenerator.new()
+var wave_kills := 0
+var bag_notice := 0.0
 var focused_enemy: Actor
 var probe_events: Dictionary = {}
 var outcome := ""
@@ -83,6 +89,10 @@ func _ready() -> void:
 	hud.restart_requested.connect(start_run)
 	hud.quality_changed.connect(set_quality)
 	hud.training_action.connect(training_action)
+	gear_rng.randomize()
+	gear.restore()
+	hud.gear_panel.gear = gear
+	hud.gear_requested.connect(wear_gear)
 	gems.restore()
 	hud.gems = gems
 	hud.gems_changed.connect(apply_gems)
@@ -115,6 +125,8 @@ func start_run(population: int = 0) -> void:
 	living = 0
 	wave = 1
 	wave_timer = 0.0
+	wave_kills = 0
+	bag_notice = 0.0
 	damage_flash = 0.0
 	damage_lock = 0.0
 	tick_id = 0
@@ -129,6 +141,8 @@ func start_run(population: int = 0) -> void:
 	camera_anchor = Vector3(hero.pos.x, 0.0, hero.pos.y)
 	update_camera(0)
 	combat.reset(hero)
+	apply_gear()
+	hero.refill()
 	apply_gems()
 	hud.reset_touch()
 	hud.show_result("")
@@ -149,6 +163,7 @@ func start_run(population: int = 0) -> void:
 	publish_probe()
 
 func spawn_wave() -> void:
+	wave_kills = 0
 	var amount := stress_size if stress_size > 0 else int(WAVE_SIZES[wave - 1])
 	for i in amount:
 		var enemy_id: String = Catalog.ENEMY_ORDER[i % Catalog.ENEMY_ORDER.size()]
@@ -183,7 +198,7 @@ func find_spawn(index: int, amount: int) -> Vector2:
 	return Vector2(0, -4)
 
 func _physics_process(delta: float) -> void:
-	if hero == null or not outcome.is_empty() or hud.gem_open:
+	if hero == null or not outcome.is_empty() or hud.modal_open():
 		return
 	tick_id += 1
 	hero.recover_resources(delta)
@@ -192,7 +207,7 @@ func _physics_process(delta: float) -> void:
 	damage_lock = maxf(0.0, damage_lock - delta)
 	var move := hud.movement() * hero.move_factor
 	if not move.is_zero_approx():
-		hero.pos = arena.move(hero.pos, move * WALK_SPEED * delta, hero.radius)
+		hero.pos = arena.move(hero.pos, move * WALK_SPEED * hero.stats.read(&"move_speed") * delta, hero.radius)
 		if hero.swish <= 0.0:
 			hero.facing = move.normalized()
 	if tick_id % 10 == 1:
@@ -206,6 +221,7 @@ func _physics_process(delta: float) -> void:
 	combat.tick(delta)
 	if not hero.alive:
 		return
+	bag_notice = maxf(0.0, bag_notice - delta)
 	collect_pickups(delta)
 	for enemy in defeated.keys():
 		defeated[enemy] -= delta
@@ -293,12 +309,25 @@ func enemy_attack(enemy: Actor) -> void:
 	combat.spark(impact, 0.19, Color("#d18a68"), 0.21, 1.0 if spec.behavior == &"heavy" else 0.56)
 
 func cast(skill: String, screen_direction: Vector2, mode: int) -> void:
-	if hero == null or not outcome.is_empty() or hud.gem_open:
+	if hero == null or not outcome.is_empty() or hud.modal_open():
 		return
 	var direction := screen_direction
 	if mode == Overlay.MOUSE:
 		direction = hud.cursor_direction(hero.pos, camera)
 	combat.cast(skill, direction, mode != Overlay.AUTO)
+
+func wear_gear(id: int) -> void:
+	if gear.wear(id):
+		apply_gear()
+
+func apply_gear() -> void:
+	hero.stats.set_modifier(&"equipment", gear.changes)
+	# Adjust maximums without replenishing the current resources by swapping.
+	hero.maximum = hero.stats.read(&"health")
+	hero.health = minf(hero.health, hero.maximum)
+	hero.mana = minf(hero.mana, hero.stats.read(&"mana"))
+	hero.shield = minf(hero.shield, hero.stats.read(&"shield"))
+	hud.gear_panel.stats = hero.stats
 
 func apply_gems() -> void:
 	gems.apply(combat)
@@ -330,6 +359,16 @@ func on_defeat(target: Actor, _event: Dictionary) -> void:
 	defeated[target] = 0.49
 	if stress_size == 0 and training == null:
 		drop(target.pos, kills % 5 == 0 or target.kind == "cryptmaul")
+		wave_kills += 1
+		if wave_kills in [3, 8]:
+			var guaranteed := "rare" if wave == 3 and wave_kills == 8 else ""
+			var at := target.pos + Vector2(0.60, 0)
+			drop_gear(at if arena.walkable(at, 0.20) else target.pos, gear.generate(gear_rng, wave, guaranteed))
+
+func drop_gear(at: Vector2, item: Dictionary) -> void:
+	var tint: Color = GearData.RARITIES[item.rarity][1]
+	var model := art.piece(drops, Vector3(at.x, 0.52, at.y), Vector3(0.52, 0.70, 0.52), tint, "orb", true)
+	pickups.append({"node":model, "pos":at, "gear":item, "age":0.0})
 
 func drop(at: Vector2, healing: bool) -> void:
 	var color := Color("#9fdf9b") if healing else Color("#fbc57d")
@@ -344,7 +383,15 @@ func collect_pickups(delta: float) -> void:
 		item.node.rotation.y += delta * 2.6
 		if hero.pos.distance_squared_to(item.pos) > 2.56:
 			continue
-		if item.heal:
+		if item.has("gear"):
+			if not gear.claim(item.gear):
+				if bag_notice <= 0.0:
+					hud.announce("裝備櫃已滿")
+					bag_notice = 2.0
+				continue
+			hud.announce("拾取 · " + GearData.label(item.gear))
+			combat.spark(hero.pos, 0.77, GearData.RARITIES[item.gear.rarity][1], 0.23, 0.84)
+		elif item.heal:
 			hero.health = minf(hero.maximum, hero.health + 31.0)
 			combat.spark(hero.pos, 0.89, Color("#adf6aa"), 0.22, 0.93)
 		else:
@@ -458,4 +505,7 @@ func publish_probe() -> void:
 	var state := {"version":ProjectSettings.get_setting("application/config/version"), "position":[hero.pos.x, hero.pos.y], "movement":[hud.movement().x, hud.movement().y], "health":hero.health, "enemies":living, "projectiles":combat.projectile_count(), "cooldowns":combat.cooldowns, "last_chain_hits":combat.last_chain_hits, "kills":kills, "mode":stress_size, "outcome":outcome, "touch":not hud.mouse_mode, "width":get_viewport().get_visible_rect().size.x, "height":get_viewport().get_visible_rect().size.y, "quality":hud.quality, "facing":[hero.facing.x,hero.facing.y], "fps":Engine.get_frames_per_second(), "samples":perf_samples, "frames":Engine.get_process_frames(), "draws":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)}
 	state.merge({"mana": hero.mana, "training": hud.training_view, "events": probe_events,
 		"audio": combat.media.probe_cues, "icons": hud.combat_icons.size(), "effects": combat.visible_effect_count(), "particles": combat.probe_particle_count, "gems":gems.slots(), "gem_preset":gems.current, "gem_open":hud.gem_open, "gem_diagnostics":combat.gem_diagnostics, "gem_icons":hud.gem_icons.size()})
+	state.merge({"gear_open":hud.gear_panel.opened,"gear_items":gear.items,"gear_worn":gear.equipped,
+		"gear_selected":hud.gear_panel.selected,"gear_preview":hud.gear_panel.preview,"gear_stats":hero.stats.values,
+		"gear_drops":pickups.filter(func(entry: Dictionary) -> bool: return entry.has("gear")).size()})
 	JavaScriptBridge.eval("window.__M01 = " + JSON.stringify(state))

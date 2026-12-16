@@ -11,7 +11,7 @@ const check=(p,f,a,t=45000)=>p.waitForFunction(f,a,{timeout:t});
  p.on("pageerror",e=>errors.push(e.message));p.on("console",e=>{if(/SCRIPT ERROR|RuntimeError/.test(e.text()))errors.push(e.text())});
  await p.goto(origin+"?probe=1",{waitUntil:"domcontentloaded"});
  await check(p,()=>window.__M01?.outcome==="ready");
- assert.equal((await state(p)).version,"0.3.0");
+ assert.equal((await state(p)).version,process.env.POPO_WEB_VERSION || "0.4.0");
  assert.equal((await state(p)).gem_icons,20);
  const box=await p.locator("canvas").boundingBox(), scale=Math.min(box.width/1152,box.height/648);
  const tap=async(x,y)=>{await p.touchscreen.tap(box.x+(box.width-1152*scale)/2+x*scale,box.y+(box.height-648*scale)/2+y*scale)};

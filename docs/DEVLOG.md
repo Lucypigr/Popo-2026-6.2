@@ -153,3 +153,5 @@ Chromium 159、ANGLE SwiftShader、844×390、倍率 1，高畫質。每個模�
 - 七套 Web 回歸全通過：`web_enemies`、`web_movement`（手機雙指、取消、背景切換、旋轉，桌面碰撞／死亡／重開）、`web_combat`、`web_gems`、`web_gear`、`web_loot`、`web_loot_floor`。戰鬥測試樣例實際命中 19 次及衍生 8 次；M05 裝備傷害從 45 至 53；稀有掉落由實際 2 次擊殺產生，地面名稱標示和稀有音效出現，立即重整保留單筆待領，領取後立即再重整僅有一件裝備。測試使用 Chromium 觸控模擬，非 iPhone 真機。
 
 - 25 隻最終單獨複核：M05 5.60、M06 普通 4.88、M06 混合 5.05 FPS；Draw 271／305／394。普通組比同次 M05 約低 13%，混合約低 10%，與前一輪 25 組異常 1.32／1.80 的落差不一致。結合 50／100 組、固定步數 CPU 與已做的合併網格和警示／動畫預算，未發現持續性大幅效能退步；不宣稱 25 隻完全無退步或整體 FPS 提升。原始三輪樣本及原生計時見 [M06_PERF.json](M06_PERF.json)。
+
+- 正式發布：GitHub Actions [#49832754504](https://github.com/Lucypigr/Popo-2026-6.2/actions/runs/49832754504) 的 Godot 4.7.2 六套回歸實際 **495 項、0 失敗**，verify 與 deploy 皆成功。正式 [version.txt](https://lucypigr.github.io/Popo-2026-6.2/version.txt) 核為 [4e4725f](https://github.com/Lucypigr/Popo-2026-6.2/commit/4e4725fb14a61564dbab91dc44c759cb18916e04)；從正式網址下載 WASM、PCK、JS、HTML 及音效工作檔並以 Chromium 再次檢查絕境、八種敵種、雙相容詞綴、弓手預警／攻擊及 25 隻混合菁英，全部通過。未執行 iPhone 真機。

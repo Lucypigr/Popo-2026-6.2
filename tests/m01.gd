@@ -99,13 +99,54 @@ func run() -> void:
 	check(game.hud.movement().x > 0.5, "Ability release preserves movement finger")
 	touch(10, false, Overlay.LEFT)
 	check(game.hud.movement().is_zero_approx(), "Joystick release stops movement")
+	check_live_movement()
 	print("M01 regression: %d checked, %d failed" % [cases, failures])
 	quit(int(failures > 0))
 
-func touch(index: int, pressed: bool, point: Vector2) -> void:
+func check_live_movement() -> void:
+	game.start_run(25)
+	var thumb_start := Vector2(-56, 564)
+	for angle in 8:
+		game.hero.pos = Vector2.ZERO
+		var direction := Vector2.from_angle(angle * TAU / 8.0)
+		touch(20, true, thumb_start)
+		check(game.hud.movement().is_zero_approx(), "Floating stick is neutral at contact")
+		drag(20, thumb_start + direction * 50.0)
+		game._physics_process(1.0 / 60.0)
+		var position: Vector2 = game.hero.pos
+		check(position.length() > 0.05 and position.normalized().is_equal_approx(direction), "Floating stick moves in world direction %d" % angle)
+		touch(20, false, thumb_start)
+		game._physics_process(1.0 / 60.0)
+		check(game.hero.pos.is_equal_approx(position), "Release stops world movement")
+	touch(21, true, thumb_start)
+	drag(21, thumb_start + Vector2(4, 0))
+	check(game.hud.movement().is_zero_approx(), "Touch jitter stays inside the deadzone")
+	drag(21, thumb_start + Vector2(52, 0))
+	touch(22, true, Overlay.ATTACK_POINTS[2])
+	touch(22, false, Overlay.ATTACK_POINTS[2], true)
+	check(game.combat.cooldown("rime_edge") == 0.0 and game.hud.movement().x > 0.5, "Canceled skill leaves the other touch moving")
+	touch(22, true, Overlay.ATTACK_POINTS[2])
+	game.hud.interrupt_input()
+	touch(22, false, Overlay.ATTACK_POINTS[2])
+	drag(21, thumb_start + Vector2(90, 0))
+	check(game.hud.movement().is_zero_approx() and game.combat.cooldown("rime_edge") == 0.0, "Focus loss discards previous touches and late events")
+	touch(23, true, thumb_start)
+	drag(23, thumb_start + Vector2(45, -45))
+	check(game.hud.movement().length() > 0.9, "Fresh touch can move after focus returns")
+	touch(23, false, thumb_start, true)
+	check(game.hud.movement().is_zero_approx(), "Canceled movement finger clears the vector")
+
+func drag(index: int, point: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.index = index
+	event.position = point
+	game.hud._input(event)
+
+func touch(index: int, pressed: bool, point: Vector2, canceled: bool = false) -> void:
 	var event := InputEventScreenTouch.new()
 	event.index = index
 	event.pressed = pressed
+	event.canceled = canceled
 	event.position = point
 	game.hud.touch(event)
 

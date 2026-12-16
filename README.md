@@ -1,11 +1,11 @@
 # 餘燼地窖
 
-原創暗黑奇幻 ARPG。《餘燼地窖》是 M01 原型的暫定名稱。v0.1.0 可探索三個連通戰鬥區，打完三波敵人並收集餘燼與治療掉落。
+原創暗黑奇幻 ARPG。《餘燼地窖》是 M01 原型的暫定名稱。v0.1.1 可探索三個連通戰鬥區，打完三波敵人並收集餘燼與治療掉落。
 
 | 平台 | 操作 |
 | --- | --- |
 | PC | 點選「進入地窖」後，WASD 或方向鍵移動、滑鼠瞄準、左鍵普攻、Q 火魂彈、E 霜刃、R 雷鳴 |
-| 橫向手機 | 點選「進入地窖」後，左側搖桿移動，右側四個技能。點按自動瞄準，按住並拖曳後放開可手動瞄準 |
+| 橫向手機 | 點選「進入地窖」後，在左下方按住並拖曳即可移動，右側四個技能。點按自動瞄準，按住並拖曳後放開可手動瞄準 |
 | 效能測試 | 右上角「效能測試」選 25／50／100 隻。右上角切換畫質，面板內「返回冒險」回到三波關卡 |
 
 ## 開發與驗證
@@ -21,4 +21,4 @@ godot --headless --export-release Web build/web/index.html
 python3 -m http.server 8765 --directory build/web
 ```
 
-從 `http://127.0.0.1:8765/` 開啟 Web 版。Pages 工作流程在 `.github/workflows/web.yml`。版本與驗收看 [HANDOFF.md](HANDOFF.md)，美術來源看 [ASSET_CREDITS.md](ASSET_CREDITS.md)。
+從 `http://127.0.0.1:8765/` 開啟 Web 版。已安裝 Playwright 和 Chromium 時，可從專案根目錄執行 `node tests/web_movement.cjs` 驗證 Web 操作。Pages 工作流程在 `.github/workflows/web.yml`。版本與驗收看 [HANDOFF.md](HANDOFF.md)，美術來源看 [ASSET_CREDITS.md](ASSET_CREDITS.md)。

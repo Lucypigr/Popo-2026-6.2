@@ -13,6 +13,13 @@ const MUTE := Color("#b4a7a9")
 const EDGE := Color("#705264")
 const PANEL := Color("#201821ed")
 const LEFT := Vector2(127, 529)
+const MOVE_AREA_RIGHT := 310.0
+const MOVE_AREA_TOP := 370.0
+const STICK_RING := 63.0
+const STICK_TRAVEL := 55.0
+const STICK_DEADZONE := 7.0
+const TOUCH_MOUSE_GRACE_MS := 650
+const MOVE_KEYS := [KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_LEFT, KEY_DOWN, KEY_RIGHT]
 const ATTACK_POINTS := [Vector2(1050, 527), Vector2(974, 571), Vector2(963, 486), Vector2(1039, 438)]
 const RADII := [39.0, 31.0, 31.0, 31.0]
 const LAB_BUTTON := Rect2(1015, 25, 110, 36)
@@ -30,6 +37,15 @@ var mouse_attack := false
 var lab_open := false
 var quality := true
 var joystick := -1
+var stick_origin := LEFT
+var stick_center := LEFT
+var last_touch_ms := -TOUCH_MOUSE_GRACE_MS
+var held_movement_keys: Dictionary = {}
+var web_window: JavaScriptObject
+var web_page: JavaScriptObject
+var web_canvas: JavaScriptObject
+var web_interrupt: JavaScriptObject
+var web_cancel: JavaScriptObject
 var stick := Vector2.ZERO
 var touch_skill: Dictionary = {}
 var aiming := -1
@@ -58,22 +74,59 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	typeface = load(FONT_PATH) if ResourceLoader.exists(FONT_PATH) else ThemeDB.fallback_font
 	title_face = load(TITLE_PATH) if ResourceLoader.exists(TITLE_PATH) else typeface
+	get_viewport().size_changed.connect(interrupt_input)
 	if OS.has_feature("web"):
-		mouse_mode = not bool(JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches"))
+		mouse_mode = not bool(JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches)"))
+		register_web_input_events()
 	elif DisplayServer.is_touchscreen_available():
 		mouse_mode = false
+
+func register_web_input_events() -> void:
+	web_window = JavaScriptBridge.get_interface("window")
+	web_page = JavaScriptBridge.get_interface("document")
+	web_canvas = web_page.getElementById("canvas")
+	web_interrupt = JavaScriptBridge.create_callback(on_web_interrupt)
+	web_cancel = JavaScriptBridge.create_callback(on_web_touch_cancel)
+	web_window.addEventListener("blur", web_interrupt)
+	web_window.addEventListener("pagehide", web_interrupt)
+	web_page.addEventListener("visibilitychange", web_interrupt)
+	# The Godot Web template otherwise forwards touchcancel as an ordinary release.
+	web_canvas.addEventListener("touchcancel", web_cancel, true)
+
+func _exit_tree() -> void:
+	if web_window != null:
+		web_window.removeEventListener("blur", web_interrupt)
+		web_window.removeEventListener("pagehide", web_interrupt)
+		web_page.removeEventListener("visibilitychange", web_interrupt)
+		web_canvas.removeEventListener("touchcancel", web_cancel, true)
+
+func on_web_interrupt(_args: Array) -> void:
+	interrupt_input()
+
+func on_web_touch_cancel(args: Array) -> void:
+	var changed: JavaScriptObject = args[0].changedTouches
+	for index in int(changed.length):
+		cancel_touch(int(changed.item(index).identifier))
 
 func _process(delta: float) -> void:
 	message_time = maxf(0.0, message_time - delta)
 	queue_redraw()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		reset_touch()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		interrupt_input()
 
-func reset_touch() -> void:
+func interrupt_input() -> void:
+	reset_touch()
+	held_movement_keys.clear()
+
+func release_joystick() -> void:
 	joystick = -1
 	stick = Vector2.ZERO
+	stick_center = LEFT
+
+func reset_touch() -> void:
+	release_joystick()
 	touch_skill.clear()
 	mouse_attack = false
 	aiming = -1
@@ -83,8 +136,8 @@ func movement() -> Vector2:
 	if not result.is_empty():
 		return Vector2.ZERO
 	var keyboard := Vector2(
-		int(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - int(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)),
-		int(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - int(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
+		int(held_movement_keys.has(KEY_D) or held_movement_keys.has(KEY_RIGHT)) - int(held_movement_keys.has(KEY_A) or held_movement_keys.has(KEY_LEFT)),
+		int(held_movement_keys.has(KEY_S) or held_movement_keys.has(KEY_DOWN)) - int(held_movement_keys.has(KEY_W) or held_movement_keys.has(KEY_UP))
 	)
 	return stick if joystick >= 0 else keyboard.limit_length()
 
@@ -105,6 +158,11 @@ func auto_attack_held() -> bool:
 	return mouse_attack
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.physical_keycode in MOVE_KEYS:
+		if event.pressed:
+			held_movement_keys[event.physical_keycode] = true
+		else:
+			held_movement_keys.erase(event.physical_keycode)
 	if event is InputEventKey and event.pressed and not event.echo:
 		mouse_mode = true
 		match event.physical_keycode:
@@ -124,53 +182,77 @@ func _input(event: InputEvent) -> void:
 			KEY_R:
 				request_skill(3, Vector2.ZERO, MOUSE)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		mouse_mode = true
 		if not event.pressed:
 			mouse_attack = false
-		elif not interface_press(event.position, true):
-			mouse_attack = true
-			request_skill(0, Vector2.ZERO, MOUSE)
+		elif mouse_available():
+			mouse_mode = true
+			if not interface_press(event.position, true):
+				mouse_attack = true
+				request_skill(0, Vector2.ZERO, MOUSE)
 	elif event is InputEventScreenTouch:
-		mouse_mode = false
+		use_touch()
 		touch(event)
 	elif event is InputEventScreenDrag:
-		mouse_mode = false
+		use_touch()
 		if event.index == joystick:
-			stick = ((event.position - LEFT) / 55.0).limit_length()
+			update_stick(event.position)
 		elif touch_skill.has(event.index):
 			aiming = event.index
 			aim_vector = event.position - touch_skill[event.index].start
 			touch_skill[event.index].drag = aim_vector
-	if event is InputEventMouseMotion and not mouse_mode and joystick == -1 and touch_skill.is_empty():
-		if event.relative.length() >= 3.0:
-			mouse_mode = true
+	elif event is InputEventMouseMotion and event.relative.length() >= 3.0 and mouse_available():
+		mouse_mode = true
+
+func use_touch() -> void:
+	mouse_mode = false
+	mouse_attack = false
+	last_touch_ms = Time.get_ticks_msec()
+
+func mouse_available() -> bool:
+	return joystick < 0 and touch_skill.is_empty() and Time.get_ticks_msec() - last_touch_ms >= TOUCH_MOUSE_GRACE_MS
+
+func update_stick(point: Vector2) -> void:
+	var offset := point - stick_origin
+	var strength := clampf((offset.length() - STICK_DEADZONE) / (STICK_TRAVEL - STICK_DEADZONE), 0.0, 1.0)
+	stick = offset.normalized() * strength
+
+func cancel_touch(index: int) -> void:
+	if joystick == index:
+		release_joystick()
+	touch_skill.erase(index)
+	if aiming == index:
+		aiming = -1
+		aim_vector = Vector2.ZERO
+
+func can_start_movement(point: Vector2) -> bool:
+	# Wide Web viewports can report negative logical x in the left letterbox.
+	return point.x < MOVE_AREA_RIGHT and point.y >= MOVE_AREA_TOP and point.y < 648.0
 
 func touch(event: InputEventScreenTouch) -> void:
+	if event.canceled:
+		cancel_touch(event.index)
+		return
 	if event.pressed:
 		if interface_press(event.position, false):
 			return
-		if event.position.distance_to(LEFT) <= 100.0 and joystick == -1:
+		if joystick == -1 and can_start_movement(event.position):
 			joystick = event.index
-			stick = ((event.position - LEFT) / 55.0).limit_length()
+			stick_origin = LEFT if event.position.distance_to(LEFT) <= STICK_RING else event.position
+			stick_center = stick_origin.clamp(Vector2(71, 440), Vector2(276, 553))
+			update_stick(event.position)
 		else:
 			var slot := ability_at(event.position)
 			if slot >= 0:
 				touch_skill[event.index] = {"slot": slot, "start": event.position, "drag": Vector2.ZERO}
 		return
-	if joystick == event.index:
-		joystick = -1
-		stick = Vector2.ZERO
-	if touch_skill.has(event.index):
-		var data: Dictionary = touch_skill[event.index]
-		var offset: Vector2 = event.position - data.start
-		if offset.length() < 17.0 and data.drag.length() >= 17.0:
-			offset = data.drag
-		touch_skill.erase(event.index)
-		if not event.canceled:
-			request_skill(data.slot, offset.normalized(), TOUCH if offset.length() >= 17.0 else AUTO)
-	if aiming == event.index:
-		aiming = -1
-		aim_vector = Vector2.ZERO
+	var data: Dictionary = touch_skill.get(event.index, {})
+	cancel_touch(event.index)
+	if data.is_empty():
+		return
+	var offset: Vector2 = event.position - data.start
+	if offset.length() < 17.0 and data.drag.length() >= 17.0:
+		offset = data.drag
+	request_skill(data.slot, offset.normalized(), TOUCH if offset.length() >= 17.0 else AUTO)
 
 func interface_press(point: Vector2, mouse: bool) -> bool:
 	if not result.is_empty() and RESTART_BUTTON.has_point(point):
@@ -309,16 +391,16 @@ func draw_vitals() -> void:
 	centered(prompt, Vector2(576, 642), 12, MUTE)
 
 func draw_joystick() -> void:
-	draw_circle(LEFT, 63, Color("#1c1525b9"))
-	draw_arc(LEFT, 63, 0, TAU, 54, Color("#936e6dcc"), 2, true)
-	draw_arc(LEFT, 49, 0, TAU, 48, Color("#613f53b2"), 1.4, true)
+	draw_circle(stick_center, STICK_RING, Color("#1c1525b9"))
+	draw_arc(stick_center, STICK_RING, 0, TAU, 54, Color("#936e6dcc"), 2, true)
+	draw_arc(stick_center, 49, 0, TAU, 48, Color("#613f53b2"), 1.4, true)
 	for n in 4:
 		var direction := Vector2.from_angle(n * PI / 2)
-		draw_line(LEFT + direction * 49, LEFT + direction * 59, Color("#b48a78"), 2.0, true)
-	var nub := LEFT + stick * 46.0
+		draw_line(stick_center + direction * 49, stick_center + direction * 59, Color("#b48a78"), 2.0, true)
+	var nub := stick_center + stick * 46.0
 	draw_circle(nub, 24, Color("#5b3e4eea"))
 	draw_arc(nub, 23, 0, TAU, 30, Color("#d7a77c"), 1.8, true)
-	centered("移動", LEFT + Vector2(0, 86), 13, IVORY)
+	centered("移動", stick_center + Vector2(0, 86), 13, IVORY)
 
 func draw_skill(index: int) -> void:
 	var id: String = Catalog.SKILL_ORDER[index]

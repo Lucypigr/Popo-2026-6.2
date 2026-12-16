@@ -1,7 +1,8 @@
-# M02 交接
+# M03 交接
 
-- 版本 v0.2.0《餘燼地窖》。Godot 4.7.2 stable、GDScript、Compatibility、固定正交鏡頭、手機橫向及單執行緒 Web。
-- 「進入地窖」保留三區三波、四個技能與原有觸控操作。新增屬性、資源、五系傷害、暴擊與防禦結算、六種異常以及圖示和音效。詳見 DESIGN.md、ASSET_CREDITS.md。
-- 右上角「效能測試」保留 25／50／100 隻。面板的「戰鬥測試場」可調整角色／木樁屬性、測異常及看 DPS。測試時的資料隨這一局結束。
-- M03 從 `game/combat.gd` 的 `set_cast_modifier`、`combat_event`、`request_trigger` 接手。技能 ID 與標籤在 `game/catalog.gd`。傷害與異常算法在 `game/damage_rules.gd` 及 `game/ailments.gd`。
-- GitHub Pages 正式版已發布，`version.txt` 核對為 `2eaa17a`。正式站資源已複驗木樁、六種異常與四種音效。完整回歸和效能數據見 docs/DEVLOG.md。iPhone Safari 實機效能與音效輸出仍待驗證。尚未找到對應 Notion 專案頁。 [正式遊戲](https://lucypigr.github.io/Popo-2026-6.2/)
+- 候選版本 v0.3.0《餘燼地窖》，Godot 4.7.2 stable、GDScript、Compatibility、橫向手機單執行緒 Web。保留 M02 戰鬥、三區三波與普攻。
+- 右上角「寶石構築台」或 PC 的 G：三組本地預設，每組 Q/E/R 三個技能欄、一顆主動及四個可斷開輔助；20 顆寶石全部可配置。點選安裝／移除，配置暫停戰鬥。資料及快取在 `game/gems.gd`，穩定技能 ID 在 `game/catalog.gd`。存檔 `user://gem_builds_v1.json`，M04/M05 可沿用其穩定 ID 與 schema，暫不實作裝備孔、背包與掉落。
+- 五種新增技能走共用攻擊形狀，`game/combat.gd` 用 M02 modifier、共享 Context、觸發佇列及池呈現。單根最多 12 衍生、深度四、同來源/技能衍生類型/目標不可重入；不重套傷害與異常。高密度敵群限制衍生特效與飄字，不更改傷害。詳細規則見 DESIGN.md。
+- 戰鬥測試場可切換單木樁與可擊殺靶群，查看 DPS、命中、觸發、法力消耗與當前配置。六套指定流派及四輔助投射物複合測試皆有實際戰鬥測試。
+- Godot 4.7.2 原 M01/M02 185 項及 M03 93 項，共 278 項回歸通過，Web Release 匯出成功。正式部署及完整 Web 實測結果見 docs/DEVLOG.md 後續紀錄；iPhone 實機尚未驗證。未找到對應 Notion 專案頁。
+- 下一階段 M04：裝備、稀有度、隨機詞綴；保持 M03 的 gem ID、配置存檔相容及修飾器介面。

@@ -32,6 +32,8 @@ var dummy_mods: Dictionary = {}
 var hits: Array[Vector2] = []
 var total := 0.0
 var last_types: Dictionary = {}
+var last_skill := ""
+var last_supports: Array = []
 
 func record(now: float, amount: float, event: Dictionary) -> void:
 	if amount <= 0.0:
@@ -39,6 +41,8 @@ func record(now: float, amount: float, event: Dictionary) -> void:
 	hits.append(Vector2(now, amount))
 	total += amount
 	last_types = event.get("damage", {})
+	last_skill = str(event.get("skill",""))
+	last_supports = event.get("support_ids",[]).duplicate()
 	if hits.size() > MAX_SAMPLES:
 		hits.pop_front()
 
@@ -85,6 +89,8 @@ func command(action: StringName, index: int, hero: Actor, combat) -> void:
 			hits.clear()
 			total = 0.0
 			last_types = {}
+			last_skill = ""
+			last_supports.clear()
 			combat.ailments.clear(dummy)
 			dummy.refill()
 		&"impact":
@@ -103,4 +109,4 @@ func display(now: float, hero: Actor) -> Dictionary:
 	var value: float = target.stats.read(id)
 	return {"dps": sum / DPS_WINDOW, "total": total, "target": "木樁" if target_dummy else "角色",
 		"attribute": attribute[1], "value": value, "rank": RANK_NAMES[rank],
-		"types": last_types, "ailments": dummy.conditions.duplicate()}
+		"types": last_types, "ailments": dummy.conditions.duplicate(), "last_skill":last_skill, "last_supports":last_supports}

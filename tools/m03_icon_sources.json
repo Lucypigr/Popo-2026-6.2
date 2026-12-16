@@ -1,0 +1,102 @@
+{
+  "soul_ember": {
+    "path": "lorc/fireball.svg",
+    "git_sha": "6f99a664a5182e402b8cbff3819a4044ce4b5ccc",
+    "sha256": "06fc4f76d5b1144830eda7c98c53b66262718d4bc18c2de121ab82256dd4eefb"
+  },
+  "rime_edge": {
+    "path": "lorc/ice-spear.svg",
+    "git_sha": "27982e856ce8e705e01e4996ddf7218f8d4aa251",
+    "sha256": "92ccf274ac3645539bf480879223e6af1174fa5dc25dc47379634a4e7f8ac892"
+  },
+  "vault_thunder": {
+    "path": "lorc/lightning-storm.svg",
+    "git_sha": "0c842a93df4eaa1de60b6eddf60acda92eca208a",
+    "sha256": "772a7f49d238a3f241194be301dd0269db6b6f195bbc2b418f82637777345c7d"
+  },
+  "corrosion_spear": {
+    "path": "lorc/chemical-arrow.svg",
+    "git_sha": "673b8eeeeafb0e74ef9422952d26bc5fdf5c634c",
+    "sha256": "96d7994cbe91bedb118235679bc6b46b8f8b66fe8515cb5a12bac6bb4c1fa64d"
+  },
+  "earth_rend": {
+    "path": "lorc/earth-crack.svg",
+    "git_sha": "0c60edb34a5c3e8b9154acbc54739822bb0ac22e",
+    "sha256": "e8cd7443d28476e1d5b17afe33cface288b4f724bce1cffbc6f78edea6b64ac6"
+  },
+  "ember_field": {
+    "path": "lorc/flame-tunnel.svg",
+    "git_sha": "7a86b6297db97f1ceff3491cea46ecd94470aeed",
+    "sha256": "ef9389a653b776d071f0c2f5c5d9d6c0acf8a5aea7cb4c57e80dba5a846d6d7b"
+  },
+  "blade_storm": {
+    "path": "lorc/whirlwind.svg",
+    "git_sha": "b321c0e95b5335616abe703ef9d52c1b17593a7b",
+    "sha256": "5ae969795fd335cd06c0de9cbeb2887895358ac072053142288ce1993ef11eef"
+  },
+  "frost_nova": {
+    "path": "lorc/tension-snowflake.svg",
+    "git_sha": "7880753c93524890018cd69372b10c9cac7ca702",
+    "sha256": "c35693b5d559f8315bbcf3b484d2ed7dce31e4945778331b8732f25bc2051ea4"
+  },
+  "split": {
+    "path": "lorc/split-cross.svg",
+    "git_sha": "8926321612def0b50702753c0bc4313730538486",
+    "sha256": "c9458863da03ad4de2914f9a9bc83a698ca7d0c3120b449172df43e93494a1a2"
+  },
+  "pierce": {
+    "path": "lorc/arrowed.svg",
+    "git_sha": "adb53b19f2ecc6045a7bd8f115840989856b2555",
+    "sha256": "aa3d4aef322f5ebb3a89e56c9c22e8acd2e6424e78a1bd8cdb96dfe9b80ceaec"
+  },
+  "chain": {
+    "path": "lorc/andromeda-chain.svg",
+    "git_sha": "3bd3671aebd3737f52691dc14e5b8aae210ae77e",
+    "sha256": "4a51e2c0b64d68a3ac929233a39b08a096e8c14caa8c8da4cc09ed3e3ca834cb"
+  },
+  "burst": {
+    "path": "lorc/bright-explosion.svg",
+    "git_sha": "79342cced26a0e4928bf12ec2696314c0ecbe531",
+    "sha256": "ef78c6a638ac08de07c2b8ab1036a9cea799aade9e5f33875bfe18e67fb03f7d"
+  },
+  "wide": {
+    "path": "lorc/explosion-rays.svg",
+    "git_sha": "719bdb7d59a886415bfce863de6bae9489ffac4c",
+    "sha256": "d50738d541d5ae21cbbbda3ce25b18a3f5ebcd0aa5d66fbde12c9bd83d6ca350"
+  },
+  "echo": {
+    "path": "lorc/echo-ripples.svg",
+    "git_sha": "b29fe1eaaebb8a61af96ee2b141522728c69202f",
+    "sha256": "73e020ba3ba748c5d447be90d3a50afd2422fe1ea76e8ed29dddbabf60c2d5c0"
+  },
+  "erosion": {
+    "path": "lorc/fizzing-flask.svg",
+    "git_sha": "9b4a04b1fcca524e5300bea8a9e4aacbeccdae16",
+    "sha256": "f656e721243b22da474c31caa68e1b57cb55b27e1036b5eb2069b349e553aaa3"
+  },
+  "ice": {
+    "path": "lorc/frozen-arrow.svg",
+    "git_sha": "bc625c8b1fa5dddcff7c2fa5bb4e36314c573e84",
+    "sha256": "1e1306fc9e157bfab2120be486dd4bc01d04f64a50c237288235222bb1d6612e"
+  },
+  "leech": {
+    "path": "lorc/marrow-drain.svg",
+    "git_sha": "b77306bf410bb5f39674c05eebfff23480a377e6",
+    "sha256": "4d3e64c854abdf83a1dd17111ea6759902abee4f2ba7374e2b7faad724df3731"
+  },
+  "aftershock": {
+    "path": "lorc/quake-stomp.svg",
+    "git_sha": "ce20582422c277f341246ead65a38041a870b25d",
+    "sha256": "f3d0de33842358686af811473f975d55932e1859020c4bb0c76ef13c8e6fdf24"
+  },
+  "disaster": {
+    "path": "lorc/mine-explosion.svg",
+    "git_sha": "fda63367eed5932736d7ac3bf0adedcbd5d9786d",
+    "sha256": "bb1f2e1c1ff76cf2a9a165808e894b963efc40b5c41d39bd0e80e2690c3700f1"
+  },
+  "surge": {
+    "path": "lorc/charged-arrow.svg",
+    "git_sha": "3ecef72e11a744cb32c86cb089bda52f0dc6ebe9",
+    "sha256": "d1897436ade47e2154035fc9096b1f9a7d9970721129db221ee9272cd2e47703"
+  }
+}

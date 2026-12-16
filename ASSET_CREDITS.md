@@ -22,3 +22,10 @@ Quaternius 兩項來源的公開下載端回傳配額錯誤，M01 實際匯入 K
 | 命中、暴擊、格擋、施法 | Kenney：`hit-light.ogg`、`hit-heavy.ogg`、`shield.ogg`、`projectile.ogg` | [CC0 素材鏡像逐項清單](https://github.com/blancmathis/Super_Bash_Folds/blob/1028a3b739ef54efdcbe5a2ef0ad1714fe569c47/public/assets/audio/LICENSES.md)，[Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) 等來源 |
 
 圖示來自 [Game-icons 上游固定版本](https://github.com/game-icons/icons/tree/82d948812bfe3f269ef8f731dcdb07b08160edc4)，移除底色並調整匯入尺寸。遊戲即時套色。粒子原檔保留，遊戲內調整尺寸、顏色和生命週期。Kenney 音效直連回傳 403，改用保留 CC0 署名的鏡像 OGG，未重新編碼。聲音在遊戲內調整音量，最多同時播放六路。M02 使用的素材皆屬原型美術。`tools/fetch_m02_art.py` 以固定版本、大小上限及 SHA-256 驗證必要檔案。
+
+## M03 寶石與技能素材
+
+- 20 件獨立寶石圖示：Lorc，[Game-icons.net](https://game-icons.net/about.html)，[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)，上游固定版本 `82d948812bfe3f269ef8f731dcdb07b08160edc4`。各寶石 ID、原始上游檔名、Git blob SHA、SHA-256 見 `tools/m03_icon_sources.json`；`tools/fetch_m03_art.py` 核對後移除背景並調整視圖，遊戲即時套色。沿用 M02 的圖示授權文字。
+- 五種新技能施法音效：專案原創合成 WAV，不含第三方取樣；由 `tools/make_m03_audio.py` 可重現。沿用原有六路音效池及 Kenney 命中音。
+- 腐蝕矛使用既有錐體網格；裂地擊使用地裂／震波、灰燼領域使用定點火焰環與 Kenney 火焰粒子、旋刃風暴使用跟隨玩家的旋轉斬線、寒霜新星使用徑向晶芒。沿用既有 KayKit 角色動畫與 Kenney 粒子，均由固定物件池呈現。
+- Noto Sans CJK TC／Noto Serif CJK TC（SIL OFL 1.1）重新依 M03 介面文字擴充字形子集。

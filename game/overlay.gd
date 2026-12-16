@@ -5,9 +5,11 @@ signal cast_requested(id: String, direction: Vector2, mode: int)
 signal restart_requested(count: int)
 signal quality_changed(high: bool)
 signal training_action(action: StringName, index: int)
+signal gems_changed
 
 enum { AUTO, MOUSE, TOUCH }
 const Catalog = preload("res://game/catalog.gd")
+const Gems = preload("res://game/gems.gd")
 const Media = preload("res://game/battle_media.gd")
 const Training = preload("res://game/training.gd")
 const Ailments = preload("res://game/ailments.gd")
@@ -28,11 +30,13 @@ const MOVE_KEYS := [KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_LEFT, KEY_DOWN, KEY_
 const ATTACK_POINTS := [Vector2(1050, 527), Vector2(974, 571), Vector2(963, 486), Vector2(1039, 438)]
 const RADII := [39.0, 31.0, 31.0, 31.0]
 const LAB_BUTTON := Rect2(1015, 25, 110, 36)
+const GEM_BUTTON := Rect2(771, 25, 112, 36)
 const QUALITY_BUTTON := Rect2(894, 25, 111, 36)
 const RESTART_BUTTON := Rect2(479, 364, 194, 48)
 const BENCH_BUTTONS := [Rect2(845, 123, 80, 31), Rect2(937, 123, 80, 31), Rect2(1029, 123, 80, 31)]
 const RUN_BUTTON := Rect2(845, 163, 264, 32)
 const TEST_BUTTON := Rect2(845, 203, 264, 32)
+const GROUP_BUTTON := Rect2(684,112,112,43)
 const TRAIN_PANEL := Rect2(25, 103, 349, 286)
 const TRAIN_CONTROLS := [
 	[Rect2(39, 150, 39, 32), &"previous", 0, "<"],
@@ -49,6 +53,20 @@ const TRAIN_CONTROLS := [
 ]
 const FONT_PATH := "res://assets/fonts/Interface.otf"
 const TITLE_PATH := "res://assets/fonts/Title.otf"
+
+var gems: Gems
+var gem_open := false
+var skill_ids: Array = Catalog.SKILL_ORDER.duplicate()
+var gem_specs: Dictionary = {}
+var gem_icons: Dictionary = {}
+var gem_slot := 0
+var gem_socket := 0
+var gem_detail := ""
+var gem_feedback := ""
+var gem_previous: Dictionary = {}
+const GEM_CLOSE := Rect2(981,38,125,42)
+const GEM_LINK := Rect2(824,480,132,42)
+const GEM_REMOVE := Rect2(965,480,132,42)
 
 var typeface: Font
 var title_face: Font
@@ -101,6 +119,10 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	combat_icons = Media.load_icons()
+	for id in Gems.ACTIVE + Gems.SUPPORT.keys():
+		var path := "res://assets/gems/icons/%s.svg" % id
+		if ResourceLoader.exists(path):
+			gem_icons[id] = load(path)
 	typeface = load(FONT_PATH) if ResourceLoader.exists(FONT_PATH) else ThemeDB.fallback_font
 	title_face = load(TITLE_PATH) if ResourceLoader.exists(TITLE_PATH) else typeface
 	get_viewport().size_changed.connect(interrupt_input)
@@ -162,7 +184,7 @@ func reset_touch() -> void:
 	aim_vector = Vector2.ZERO
 
 func movement() -> Vector2:
-	if not result.is_empty():
+	if not result.is_empty() or gem_open:
 		return Vector2.ZERO
 	var keyboard := Vector2(
 		int(held_movement_keys.has(KEY_D) or held_movement_keys.has(KEY_RIGHT)) - int(held_movement_keys.has(KEY_A) or held_movement_keys.has(KEY_LEFT)),
@@ -184,9 +206,22 @@ func cursor_direction(origin: Vector2, camera: Camera3D) -> Vector2:
 	return origin.direction_to(Vector2(cross.x, cross.z))
 
 func auto_attack_held() -> bool:
-	return mouse_attack
+	return mouse_attack and not gem_open
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_G,KEY_ESCAPE]:
+		if event.physical_keycode == KEY_G or gem_open:
+			toggle_gems()
+			get_viewport().set_input_as_handled()
+			return
+	if gem_open:
+		if event is InputEventScreenTouch and event.pressed and not event.canceled:
+			use_touch()
+			gem_press(event.position)
+		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and mouse_available():
+			gem_press(event.position)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.physical_keycode in MOVE_KEYS:
 		if event.pressed:
 			held_movement_keys[event.physical_keycode] = true
@@ -284,6 +319,9 @@ func touch(event: InputEventScreenTouch) -> void:
 	request_skill(data.slot, offset.normalized(), TOUCH if offset.length() >= 17.0 else AUTO)
 
 func interface_press(point: Vector2, mouse: bool) -> bool:
+	if GEM_BUTTON.has_point(point):
+		toggle_gems()
+		return true
 	if not result.is_empty() and RESTART_BUTTON.has_point(point):
 		restart_requested.emit(0)
 		return true
@@ -307,6 +345,9 @@ func interface_press(point: Vector2, mouse: bool) -> bool:
 			return true
 		if Rect2(830, 75, 294, 218).has_point(point):
 			return true
+	if not training_view.is_empty() and GROUP_BUTTON.has_point(point):
+		training_action.emit(&"group",0)
+		return true
 	if not training_view.is_empty() and TRAIN_PANEL.has_point(point):
 		for control in TRAIN_CONTROLS:
 			if control[0].has_point(point):
@@ -328,8 +369,8 @@ func interface_press(point: Vector2, mouse: bool) -> bool:
 	return not result.is_empty()
 
 func request_skill(slot: int, direction: Vector2, mode: int) -> void:
-	if result.is_empty():
-		cast_requested.emit(Catalog.SKILL_ORDER[slot], direction, mode)
+	if result.is_empty() and not gem_open:
+		cast_requested.emit(skill_ids[slot], direction, mode)
 
 func ability_at(point: Vector2) -> int:
 	for i in ATTACK_POINTS.size():
@@ -384,10 +425,10 @@ func _draw() -> void:
 		var slot: int = touch_skill[aiming].slot
 		var origin: Vector2 = ATTACK_POINTS[slot]
 		var dir := aim_vector.normalized()
-		var color: Color = Catalog.SKILLS[Catalog.SKILL_ORDER[slot]].color
+		var color: Color = Catalog.SKILLS[skill_ids[slot]].color
 		draw_line(origin, origin + dir * 81.0, Color(color, 0.82), 3.0, true)
 		draw_colored_polygon(PackedVector2Array([origin + dir * 95.0, origin + dir * 76.0 + dir.orthogonal() * 7.0, origin + dir * 76.0 - dir.orthogonal() * 7.0]), color)
-	if message_time > 0.0 and result.is_empty():
+	if message_time > 0.0 and result.is_empty() and training_view.is_empty():
 		var alpha := clampf(message_time * 1.65, 0, 1)
 		var plaque := Rect2(414, 84, 324, 47)
 		panel(plaque, Color(0.11, 0.08, 0.12, alpha * 0.82), Color(GOLD, alpha * 0.62))
@@ -396,6 +437,8 @@ func _draw() -> void:
 		draw_lab()
 	if not result.is_empty():
 		draw_result()
+	if gem_open:
+		draw_gems()
 
 func shade_edge() -> void:
 	for i in 14:
@@ -416,6 +459,7 @@ func draw_header() -> void:
 	panel(Rect2(465, 23, 222, 41), PANEL, EDGE)
 	var activity := "敵群 %d / 3    ·    剩餘 %d" % [wave, living] if stress == 0 else "壓力測試    ·    剩餘 %d" % living
 	centered(activity if training_view.is_empty() else "木樁 · 戰鬥測試場", Vector2(576, 49), 16, IVORY)
+	button(GEM_BUTTON, "寶石構築台", gem_open)
 	button(QUALITY_BUTTON, "畫質 · 高" if quality else "畫質 · 低", false)
 	button(LAB_BUTTON, "效能測試", lab_open)
 
@@ -473,8 +517,8 @@ func draw_joystick() -> void:
 	centered("移動", stick_center + Vector2(0, 86), 13, IVORY)
 
 func draw_skill(index: int) -> void:
-	var id: String = Catalog.SKILL_ORDER[index]
-	var spec: Dictionary = Catalog.SKILLS[id]
+	var id: String = skill_ids[index]
+	var spec: Dictionary = gem_specs.get(id,{}).get("spec",Catalog.SKILLS[id])
 	var at: Vector2 = ATTACK_POINTS[index]
 	var radius: float = RADII[index]
 	var tint: Color = spec.color
@@ -489,13 +533,15 @@ func draw_skill(index: int) -> void:
 	else:
 		var icon_id := Media.icon_key(spec.element)
 		var icon_color: Color = tint if mana >= float(spec.mana) else tint.darkened(0.55)
-		if combat_icons.has(icon_id):
+		if gem_icons.has(id):
+			draw_texture_rect(gem_icons[id],Rect2(at + Vector2(-14,-23),Vector2(28,28)),false,icon_color)
+		elif combat_icons.has(icon_id):
 			draw_combat_icon(icon_id, Rect2(at + Vector2(-14, -23), Vector2(28, 28)), icon_color)
 		else:
 			draw_icon(index, at + Vector2(0, -10), icon_color)
 	centered(spec.label, at + Vector2(0, 17), 13 if index == 0 else 12, IVORY)
 	if mouse_mode:
-		centered(spec.pc, at + Vector2(0, radius + 15), 11, MUTE)
+		centered(["左鍵","Q","E","R"][index], at + Vector2(0, radius + 15), 11, MUTE)
 
 func draw_icon(index: int, point: Vector2, tint: Color) -> void:
 	match index:
@@ -548,6 +594,17 @@ func draw_training() -> void:
 		panel(area, PANEL, GOLD if training_view.ailments.has(id) else EDGE)
 		draw_combat_icon(id, Rect2(area.position + Vector2(15, 3), Vector2(20, 20)), Ailments.RULES[id].color)
 		centered(Training.AILMENT_NAMES[i], area.position + Vector2(25, 32), 10, IVORY)
+	if training_view.has("hits"):
+		button(GROUP_BUTTON,"單靶" if training_view.get("group",false) else "靶群",false)
+		panel(Rect2(390,112,288,68),PANEL,EDGE)
+		centered("命中 %d · 觸發 %d · 耗魔 %.1f" % [training_view.hits,training_view.triggers,training_view.mana],Vector2(534,135),15,IVORY)
+		var last: String = training_view.get("last_skill","")
+		var parts: PackedStringArray = []
+		for id in training_view.get("last_supports",[]):
+			if Gems.SUPPORT.has(id):
+				parts.append(Gems.SUPPORT[id].name)
+		var last_label: String = Catalog.SKILLS.get(last,{}).get("label","尚未命中" if last.is_empty() else "異常測試")
+		centered(last_label + (" · " + "／".join(parts) if not parts.is_empty() else ""),Vector2(534,159),14,GOLD)
 	write("累積傷害 %.0f" % training_view.total, Vector2(40, 338), 15, IVORY)
 	for i in Stats.TYPES.size():
 		var kind: StringName = Stats.TYPES[i]
@@ -589,3 +646,139 @@ func centered(value: String, at: Vector2, height: int, tint: Color, font: Font =
 	var face := font if font != null else typeface
 	var width := face.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, height).x
 	write(value, at - Vector2(width * 0.5, 0), height, tint, face)
+
+func toggle_gems() -> void:
+	if gems == null:
+		return
+	gem_open = not gem_open
+	interrupt_input()
+	lab_open = false
+	gem_detail = ""
+	gem_feedback = ""
+	gem_previous = {}
+
+func preset_rect(i: int) -> Rect2:
+	return Rect2(47+i*130,94,120,43)
+
+func slot_rect(i: int) -> Rect2:
+	return Rect2(47+i*242,149,230,56)
+
+func socket_rect(i: int) -> Rect2:
+	return Rect2(47+i*181,221,170,52)
+
+func active_rect(i: int) -> Rect2:
+	return Rect2(47+(i%4)*181,321+int(i/4.0)*56,170,48)
+
+func support_rect(i: int) -> Rect2:
+	return Rect2(47+(i%4)*181,467+int(i/4.0)*48,170,43)
+
+func gem_press(point: Vector2) -> void:
+	if GEM_CLOSE.has_point(point) or GEM_BUTTON.has_point(point):
+		toggle_gems()
+		return
+	for i in 3:
+		if preset_rect(i).has_point(point):
+			gems.select(i)
+			gem_previous = {}
+			gem_detail = ""
+			gem_feedback = ""
+			gems_changed.emit()
+			return
+		if slot_rect(i).has_point(point):
+			gem_slot = i
+			gem_previous = {}
+			gem_detail = ""
+			gem_feedback = ""
+			return
+	for i in 4:
+		if socket_rect(i).has_point(point):
+			gem_socket = i
+			gem_detail = gems.slots()[gem_slot].supports[i]
+			gem_feedback = ""
+			return
+	for i in Gems.ACTIVE.size():
+		if active_rect(i).has_point(point):
+			gem_detail = Gems.ACTIVE[i]
+			gem_previous = gems.compiled[gems.slots()[gem_slot].active]
+			gem_feedback = "已安裝" if gems.change_active(gem_slot,gem_detail) else "其他技能欄已使用"
+			gems_changed.emit()
+			return
+	var ids := Gems.SUPPORT.keys()
+	for i in ids.size():
+		if support_rect(i).has_point(point):
+			gem_detail = ids[i]
+			gem_previous = gems.compiled[gems.slots()[gem_slot].active]
+			gem_feedback = "已安裝" if gems.change_support(gem_slot,gem_socket,gem_detail) else "不可重複安裝"
+			gems_changed.emit()
+			return
+	if GEM_LINK.has_point(point):
+		gem_previous = gems.compiled[gems.slots()[gem_slot].active]
+		gems.toggle_link(gem_slot,gem_socket)
+		gems_changed.emit()
+	elif GEM_REMOVE.has_point(point):
+		gem_previous = gems.compiled[gems.slots()[gem_slot].active]
+		gems.change_support(gem_slot,gem_socket,"")
+		gem_detail = ""
+		gems_changed.emit()
+
+func gem_tile(rect: Rect2, id: String, label: String, active: bool, tint: Color = IVORY) -> void:
+	panel(rect,Color("#4b3340") if active else Color("#261f2a"),GOLD if active else EDGE)
+	if gem_icons.has(id):
+		draw_texture_rect(gem_icons[id],Rect2(rect.position+Vector2(8,7),Vector2(29,29)),false,tint)
+	write(label,rect.position+Vector2(44,29),17,tint)
+
+func draw_gems() -> void:
+	draw_rect(Rect2(0,0,1152,648),Color("#100c16ed"))
+	panel(Rect2(23,23,1106,602),Color("#201923"),GOLD)
+	write("寶石構築台",Vector2(47,74),32,IVORY,title_face)
+	write("點選技能欄、插槽與寶石即可配置",Vector2(320,69),18,MUTE)
+	button(GEM_CLOSE,"返回戰鬥",true)
+	for i in 3:
+		button(preset_rect(i),"預設 %d" % (i+1),gems.current == i)
+		var id: String = gems.slots()[i].active
+		gem_tile(slot_rect(i),id,"%s · %s" % [["Q","E","R"][i],Catalog.SKILLS[id].label],i==gem_slot)
+	var slot: Dictionary = gems.slots()[gem_slot]
+	var build: Dictionary = gems.compiled[slot.active]
+	for i in 4:
+		var id: String = slot.supports[i]
+		var good: bool = id in build.valid and slot.links[i]
+		var name: String = Gems.SUPPORT[id].name if Gems.SUPPORT.has(id) else "空插槽"
+		gem_tile(socket_rect(i),id,name,i==gem_socket,IVORY if good or id=="" else MUTE)
+		var at := socket_rect(i).position
+		write("已連線" if good else "未連線" if not slot.links[i] else "不相容" if id!="" else "可安裝",at+Vector2(45,47),12,Color("#92cda4") if good else MUTE)
+	write("主動寶石",Vector2(47,310),20,GOLD)
+	for i in Gems.ACTIVE.size():
+		var id: String = Gems.ACTIVE[i]
+		gem_tile(active_rect(i),id,Catalog.SKILLS[id].label,slot.active==id)
+	write("輔助寶石",Vector2(47,453),20,GOLD)
+	var ids := Gems.SUPPORT.keys()
+	for i in ids.size():
+		var id: String = ids[i]
+		var allowed: bool = Gems.reason(slot.active,id).is_empty()
+		gem_tile(support_rect(i),id,Gems.SUPPORT[id].name,slot.supports[gem_socket]==id,IVORY if allowed else MUTE)
+	panel(Rect2(790,94,317,511),Color("#2e2530"),EDGE)
+	var base: Dictionary = Catalog.SKILLS[slot.active]
+	var spec: Dictionary = build.spec
+	var estimate: float = build.estimate
+	var before: Dictionary = gem_previous.get("spec",base)
+	var before_damage: float = gem_previous.get("estimate",base.power)
+	write(base.label,Vector2(813,136),26,IVORY,title_face)
+	write(Gems.ACTIVE_INFO[Gems.ACTIVE.find(slot.active)],Vector2(813,163),15,MUTE)
+	write("修改前 → 目前配置" if not gem_previous.is_empty() else "基礎 → 目前配置",Vector2(813,194),17,GOLD)
+	write("傷害 %.1f → %.1f" % [before_damage,estimate],Vector2(813,221),18,IVORY)
+	write("冷卻 %.2f → %.2f 秒" % [before.cooldown,spec.cooldown],Vector2(813,248),18,IVORY)
+	write("法力 %.1f → %.1f" % [before.mana,spec.mana],Vector2(813,275),18,IVORY)
+	write("單次基礎傷害，不含暴擊與多次命中",Vector2(813,297),13,MUTE)
+	write("生效輔助 %d / 4" % build.valid.size(),Vector2(813,326),17,GOLD)
+	for i in build.valid.size():
+		write(Gems.SUPPORT[build.valid[i]].name,Vector2(813+(i%2)*128,350+int(i/2.0)*23),17,IVORY)
+	if Gems.SUPPORT.has(gem_detail):
+		var info: Dictionary = Gems.SUPPORT[gem_detail]
+		write(info.name + " · " + ("相容" if Gems.reason(slot.active,gem_detail).is_empty() else "技能標籤不相容"),Vector2(813,405),17,GOLD)
+		var desc: String = info.desc
+		write(desc.substr(0,19),Vector2(813,430),15,IVORY)
+		write(desc.substr(19),Vector2(813,451),15,IVORY)
+	button(GEM_LINK,"斷開連線" if slot.links[gem_socket] else "重新連線",slot.links[gem_socket])
+	button(GEM_REMOVE,"移除寶石",false)
+	write(gem_feedback,Vector2(813,555),17,IVORY)
+	write("配置已保存" if gems.save_ok else "保存失敗",Vector2(813,584),15,MUTE)

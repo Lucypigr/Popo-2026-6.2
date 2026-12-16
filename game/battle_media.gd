@@ -32,6 +32,10 @@ func _ready() -> void:
 		var path := "res://assets/combat/audio/%s.ogg" % SOUNDS[cue]
 		if ResourceLoader.exists(path):
 			clips[cue] = load(path)
+	for id in ["corrosion_spear","earth_rend","ember_field","blade_storm","frost_nova"]:
+		var path := "res://assets/gems/audio/%s.wav" % id
+		if ResourceLoader.exists(path):
+			clips[StringName(id)] = load(path)
 	for i in MAX_VOICES:
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
@@ -47,7 +51,7 @@ func play(cue: StringName) -> void:
 		if voice.playing:
 			continue
 		voice.stream = clips[cue]
-		voice.volume_db = VOLUMES[cue]
+		voice.volume_db = VOLUMES.get(cue,-15.0)
 		voice.play()
 		last_played[cue] = now
 		if probe_enabled:

@@ -31,6 +31,7 @@ jobs:
           "$godot" --headless --editor --import --quit 2>&1 | tee "${RUNNER_TEMP}/godot-import.log"
           "$godot" --headless --script tests/m01.gd
           "$godot" --headless --script tests/m02.gd
+          "$godot" --headless --script tests/m03.gd
           ! grep -E '(SCRIPT ERROR|^ERROR:)' "${RUNNER_TEMP}/godot-import.log"
       - name: Export Web
         run: |

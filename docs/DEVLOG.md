@@ -92,4 +92,5 @@ Chromium 159、ANGLE SwiftShader、844×390、倍率 1，高畫質。每個模�
 100 隻高負載在視覺預算修正後的實測未顯示持續性明顯退步；不能根據本次波動數據宣稱 FPS 提升，更不能視為 iPhone 真機效能。原始低負載第一輪數據與同主機對照均保留。可重現腳本 `tests/web_perf_compare.cjs`，仍需真機確認效能與觸控。
 
 - 最終 Release 匯出之 Chromium Web M02 戰鬥測試（web_combat.cjs）通過：火魂彈實際傷害 45、燃燒與 DPS、11 個既有圖示及數位音訊訊號、暴擊、冰霜、感電、中毒、重置法力與冷卻、格擋音效皆驗證。原 M01/M01.1 操作（web_movement.cjs）完整通過：手機黑邊移動、雙指瞄準施法、取消個別觸控、切頁插斷與旋轉；桌面 WASD、柱體碰撞、滑鼠、四種攻擊、死亡與重開。兩套腳本退出碼 0。
-- 本地發布門檻通過。候選 152d193 已寫入 GitHub；將推進 main 並等待 GitHub Pages 驗證。沒有找到相符 Notion 專案頁。
+- 本地發布門檻通過。候選 152d193 後推進 main；發布 commit [862bce9](https://github.com/Lucypigr/Popo-2026-6.2/commit/862bce945b8eb66239746e65fc6b5fab1ff57a52)。[GitHub Actions #49768942631](https://github.com/Lucypigr/Popo-2026-6.2/actions/runs/49768942631) 以 Godot 4.7.2 通過匯入、完整 278 項回歸、Web 匯出、上傳及 Pages 部署。正式站 `version.txt` 核對完整 SHA 正確，HTML、JS、WASM、PCK 與兩個音訊 worklet 皆成功取得。沒有找到相符 Notion 專案頁。
+- 由正式站實際下載的資源再次執行 `tests/web_gems.cjs`，退出碼 0：20 個圖示、分裂／穿透／爆裂安裝與斷開／接回、靶群實際造成 19 次命中及 8 次衍生觸發、17.4915 法力消耗、重新載入後三輔助配置仍保留。正式 M03 已完成發布及功能複驗；iPhone Safari 實機效能、音訊輸出與觸控仍待玩家確認。

@@ -36,3 +36,4 @@ Chrome 159／Linux、ANGLE SwiftShader 軟體渲染、裝置比例 1。每組跳
 - Godot 4.7.2 匯入、76 項回歸與單執行緒 Web 匯出通過。iPhone Safari 真機仍待測。
 - Chromium 159 以 852×393、裝置倍率 2 操作實際 Web 遊戲。由左側黑邊斜拖後，角色 X/Z 從 `(-14.00, 1.30)` 移至 `(-11.80, -0.26)`。驗證放開停止、拖曳施法時繼續移動、取消另一指、瀏覽器切頁事件後恢復與橫直轉向。桌面確認 WASD、石柱碰撞、滑鼠瞄準、四種攻擊及死亡重開。
 - Linux WebKit 26.5 驗證左側黑邊拖曳，X/Z 從 `(-14.00, 1.30)` 移至 `(-13.05, 0.69)`，取消觸控後位置保持不變。此為 WebKit 引擎測試，iPhone 實機仍待驗證。
+- [GitHub Actions](https://github.com/Lucypigr/Popo-2026-6.2/actions/runs/49722863672) 通過 76 項回歸、Web 匯出及 Pages 部署。[正式站](https://lucypigr.github.io/Popo-2026-6.2/) 回傳 `f77b413` 的版本記錄，首頁及主要 Web 檔案皆為 HTTP 200。用正式站下載的檔案在 WebKit 再測，角色 X/Z 由 `(-14.00, 1.30)` 移至 `(-13.43, 0.93)`，取消觸控後維持原座標。

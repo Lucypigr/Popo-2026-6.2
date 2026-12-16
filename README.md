@@ -49,4 +49,4 @@ Godot 回歸另執行 `godot --headless --script tests/m02.gd`。Web 匯出啟�
 
 正常冒險走近即可拾取。背包滿時裝備會保留在地上。打完、倒下或重整頁面後，可用「整理戰利品」取回待領道具。背包內「地面標示」可切換顯示全部、魔法以上或稀有以上。所有權、鎖定、餘燼與待領保存在本機。
 
-新增驗證可執行 `godot --headless --script tests/m05.gd` 與 `node tests/web_loot.cjs`。若同一 HTTP origin 另有 M04 網頁匯出，設定 `POPO_LEGACY_URL` 可在瀏覽器以實際 M04 存檔驗證升級。
+新增驗證可執行 `godot --headless --script tests/m05.gd` 與 `node tests/web_loot.cjs`，以及立即重整與待領驗證 `node tests/web_loot_floor.cjs`。若同一 HTTP origin 另有 M04 網頁匯出，設定 `POPO_LEGACY_URL` 可在瀏覽器以實際 M04 存檔驗證升級。

@@ -151,7 +151,7 @@ func restore() -> void:
 	if not legacy_path.is_empty():
 		paths.append_array([legacy_path, legacy_path + ".bak"])
 	for path: String in paths:
-		if not restore_data(Profile.read(path)):
+		if not (restore_data(Profile.read_browser(path)) or restore_data(Profile.read(path))):
 			continue
 		primary_valid = path == save_path
 		restored_legacy = path == legacy_path or path == legacy_path + ".bak"

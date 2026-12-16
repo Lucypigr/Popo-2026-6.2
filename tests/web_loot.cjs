@@ -123,7 +123,6 @@ async function main() {
     await tap(921,60);
     await check(page, () => window.__M01.bag_tab === 3);
     await tap(1039, 60);
-    await page.waitForTimeout(2000);
     await page.reload({waitUntil:"domcontentloaded"});
     await check(page, () => window.__M01?.outcome === "ready");
     const restored = await read(page);

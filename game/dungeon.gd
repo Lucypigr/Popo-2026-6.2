@@ -1,6 +1,8 @@
 extends Node3D
 ## Fixed-step dungeon loop. Arena, combat and controls communicate through narrow interfaces.
 
+const ProcMap = preload("res://game/procedural_map.gd")
+const ProcArt = preload("res://game/procedural_art.gd")
 const Arena = preload("res://game/arena.gd")
 const Art = preload("res://game/stage_art.gd")
 const Actor = preload("res://game/actor.gd")
@@ -20,6 +22,19 @@ const WALK_SPEED := 6.75
 const WAVE_SIZES := [12, 18, 24]
 const PLAYER := {"health": MAX_HEALTH, "stats": {&"mana": 100.0, &"mana_regen": 10.0, &"critical": 0.08}, "size": 1.11, "color": Color("#b5a585")}
 
+var layout: ProcMap
+var map_art: ProcArt
+var map_mode := 0 # 0 classic, -2 expedition, -3 fixed seed, -4 performance
+var theme_choice := 0
+var last_seed := 7072026
+var fixed_seed := 7072026
+var seed_source := RandomNumberGenerator.new()
+var room_owners := {}
+var current_room := -1
+var seals := 0
+var guardian_defeated := false
+var hazard_clock := 0.0
+var classic_nodes: Array[Node3D] = []
 var arena: Arena
 var art: Art
 var combat: Combat
@@ -78,6 +93,10 @@ func _ready() -> void:
 	art = Art.new()
 	add_child(art)
 	art.construct(arena)
+	for node in art.get_children():
+		if node is MeshInstance3D or node is MultiMeshInstance3D or node is OmniLight3D:
+			classic_nodes.append(node)
+	seed_source.randomize()
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 20.6
@@ -109,6 +128,7 @@ func _ready() -> void:
 	hud.training_action.connect(training_action)
 	hud.difficulty_changed.connect(select_difficulty)
 	hud.mixed_changed.connect(select_mixed)
+	hud.explore_action.connect(explore_action)
 	gear_rng.randomize()
 	gear.restore()
 	gems.restore()
@@ -134,7 +154,9 @@ func _ready() -> void:
 	finish("ready")
 
 func start_run(population: int = 0) -> void:
-	if hero != null and population == 0 and gear.pending.size() > Gear.PENDING_LIMIT - 54:
+	var reserve := ProcMap.REWARD_RESERVE if population == -2 else 54
+	if hero != null and population in [0,-2] and gear.pending.size() > Gear.PENDING_LIMIT - reserve:
+		hud.map_open = false
 		hud.open_rewards()
 		hud.gear_panel.notice = "請先整理待領戰利品"
 		return
@@ -156,6 +178,41 @@ func start_run(population: int = 0) -> void:
 	focused_enemy = null
 	probe_events.clear()
 	stress_size = population if population in [25, 50, 100] else 0
+	map_mode = population if population in [-2,-3,-4] else 0
+	room_owners.clear()
+	current_room = -1
+	seals = 0
+	guardian_defeated = false
+	hazard_clock = 0.0
+	if is_instance_valid(map_art):
+		remove_child(map_art)
+		map_art.queue_free()
+		map_art = null
+	layout = null
+	if map_mode != 0:
+		layout = ProcMap.new()
+		if map_mode == -2:
+			var next_seed := seed_source.randi()
+			last_seed = next_seed if next_seed!=last_seed else posmod(last_seed+1,4294967296)
+			fixed_seed = last_seed
+		else:
+			last_seed = fixed_seed
+		layout.build(last_seed,theme_choice,difficulty_choice)
+		if not layout.validate():
+			push_error("Invalid procedural dungeon; returning to classic")
+			layout = null
+			map_mode = 0
+	arena.configure(layout)
+	for node in classic_nodes:
+		node.visible = layout == null and (not node is OmniLight3D or hud.quality)
+	if layout != null:
+		map_art = ProcArt.new()
+		add_child(map_art)
+		map_art.construct(layout,art)
+	hud.map_open = false
+	hud.map_mode = map_mode
+	hud.map_seed = fixed_seed
+	hud.map_theme = theme_choice
 	difficulty = difficulty_choice
 	mixed_stress = mixed_choice
 	rng.seed = 521016 + stress_size
@@ -175,7 +232,7 @@ func start_run(population: int = 0) -> void:
 	perf_samples.clear()
 	hero = Actor.new()
 	actors.add_child(hero)
-	hero.setup(art, "wanderer", PLAYER, Vector2(-14.0, 1.3) if stress_size == 0 and training == null else Vector2.ZERO)
+	hero.setup(art, "wanderer", PLAYER, ProcMap.world(layout.rooms[0].center) if layout != null else Vector2(-14.0, 1.3) if stress_size == 0 and training == null else Vector2.ZERO)
 	camera_anchor = Vector3(hero.pos.x, 0.0, hero.pos.y)
 	update_camera(0)
 	combat.reset(hero)
@@ -193,6 +250,18 @@ func start_run(population: int = 0) -> void:
 		living = 1
 		hud.lab_open = false
 		hud.announce("戰鬥測試場")
+	elif layout != null:
+		hud.lab_open = false
+		if map_mode == -4:
+			# Benchmark starts in the biggest ordinary encounter rather than
+			# measuring an empty safe room. It remains a no-reward fixed map.
+			var biggest := 0
+			for i in layout.rooms.size():
+				if i!=layout.guardian and layout.rooms[i].count>layout.rooms[biggest].count:
+					biggest = i
+			hero.pos = ProcMap.world(layout.rooms[biggest].center)
+			update_camera(0)
+		step_exploration(0.0)
 	else:
 		spawn_wave()
 	arena.update_flow(hero.pos)
@@ -268,7 +337,7 @@ func _physics_process(delta: float) -> void:
 		return
 	tick_id += 1
 	hero.recover_resources(delta)
-	combat.hero_immune = stress_size > 0 or damage_lock > 0.0
+	combat.hero_immune = stress_size > 0 or map_mode == -4 or damage_lock > 0.0
 	combat.crowded = living >= 50
 	damage_lock = maxf(0.0, damage_lock - delta)
 	var move := hud.movement() * hero.move_factor
@@ -276,6 +345,8 @@ func _physics_process(delta: float) -> void:
 		hero.pos = arena.move(hero.pos, move * WALK_SPEED * hero.stats.read(&"move_speed") * delta, hero.radius)
 		if hero.swish <= 0.0:
 			hero.facing = move.normalized()
+	if layout != null:
+		step_exploration(delta)
 	if tick_id % 10 == 1:
 		arena.update_flow(hero.pos)
 	arena.refresh_buckets(enemies)
@@ -295,7 +366,7 @@ func _physics_process(delta: float) -> void:
 			defeated.erase(enemy)
 			enemies.erase(enemy)
 			enemy.queue_free()
-	if living == 0 and training == null:
+	if living == 0 and training == null and layout == null:
 		wave_timer += delta
 		if stress_size > 0:
 			if wave_timer >= 0.9:
@@ -342,7 +413,7 @@ func apply_gems() -> void:
 
 func set_quality(high: bool) -> void:
 	combat.high_quality = high
-	art.high_quality(high)
+	art.high_quality(high and layout == null)
 	get_viewport().scaling_3d_scale = 1.0 if high else 0.70
 
 func on_hit(target: Actor, amount: float, event: Dictionary) -> void:
@@ -366,12 +437,20 @@ func on_defeat(target: Actor, _event: Dictionary) -> void:
 	if target.summoned:
 		return
 	kills += 1
-	if stress_size != 0 or training != null:
+	var room_index: int = room_owners.get(target,-1)
+	if layout != null and room_index >= 0:
+		var entry: Dictionary = layout.rooms[room_index]
+		entry.remaining = maxi(0,entry.remaining-1)
+		if entry.remaining == 0:
+			complete_room(room_index)
+	room_owners.erase(target)
+	if stress_size != 0 or training != null or map_mode in [-3,-4]:
 		return
-	var area := Arena.ROOM_NAMES.find(arena.room_name(target.pos.x))
+	var area := layout.theme if layout != null else Arena.ROOM_NAMES.find(arena.room_name(target.pos.x))
 	var rank: StringName = target.stats.rank
 	var rank_bonus := 2 if rank == &"boss" else 1 if rank == &"elite" else 0
-	var roll := Loot.roll(gear_rng,target.kind,area,wave,rank_bonus,gear.pity,gear.unlocked,difficulty,target.affixes)
+	var loot_wave := wave if layout == null else 3 if seals >= 3 or room_index == layout.guardian else 2 if seals > 0 else 1
+	var roll := Loot.roll(gear_rng,target.kind,area,loot_wave,rank_bonus,gear.pity,gear.unlocked,difficulty,target.affixes)
 	gear.pity = 0 if roll.get("rarity") in ["rare","unique"] else mini(Loot.PITY - 1, gear.pity + 1)
 	pity_dirty = true
 	match roll.kind:
@@ -499,7 +578,7 @@ func _process(delta: float) -> void:
 	hud.mana = hero.mana
 	hud.max_mana = hero.stats.read(&"mana")
 	hud.shield = hero.shield
-	if stress_size > 0:
+	if stress_size > 0 or map_mode == -4:
 		sample_performance(Time.get_ticks_usec())
 	diagnostics += delta
 	if diagnostics >= 0.3:
@@ -527,10 +606,10 @@ func sample_performance(now_usec: int) -> void:
 	perf_window_usec = now_usec
 
 func update_camera(delta: float) -> void:
-	var point := Vector3(clampf(hero.pos.x, -4.8, 4.8), 0.0, clampf(hero.pos.y, -7.5, 7.5))
+	var point := Vector3(hero.pos.x,0,hero.pos.y) if layout != null else Vector3(clampf(hero.pos.x, -4.8, 4.8), 0.0, clampf(hero.pos.y, -7.5, 7.5))
 	camera_anchor = camera_anchor.lerp(point, 1.0 - exp(-delta * 6.5)) if delta > 0 else point
 	camera.position = camera_anchor + Vector3(0.0, 19.0, 18.4)
-	camera.size = 23.0 if stress_size else 20.6
+	camera.size = 23.0 if stress_size else 18.4 if layout != null else 20.6
 
 func training_action(action: StringName, index: int) -> void:
 	if training == null or not outcome.is_empty():
@@ -616,7 +695,8 @@ func refresh_hud() -> void:
 	hud.focus_name = EnemyRules.label(focused_enemy.kind,focused_enemy.affixes,focused_enemy.ward_element) if is_instance_valid(focused_enemy) and focused_enemy.alive and focused_enemy.kind in Catalog.ENEMIES else ""
 	hud.focus_affixes = focused_enemy.affixes.duplicate() if not hud.focus_name.is_empty() else []
 	hud.active_difficulty = test_difficulty if training != null and test_live else difficulty
-	hud.update_status(arena.room_name(hero.pos.x), wave, living, embers, stress_size)
+	hud.update_status(arena.room_name(hero.pos.x) if layout == null else ProcMap.THEMES[layout.theme], wave, living, embers, stress_size)
+	hud.map_data = map_snapshot()
 	hud.update_diagnostics(Engine.get_frames_per_second(), living, combat.projectile_count(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 
 func publish_probe() -> void:
@@ -631,5 +711,130 @@ func publish_probe() -> void:
 		"pending_loot":gear.pending,"owned_gems":gear.unlocked,"ember_wallet":gear.ember_total,"floor_filter":gear.floor_filter,
 		"bag_tab":hud.gear_panel.tab,"bag_sort":hud.gear_panel.sort_mode,"bag_filter":hud.gear_panel.rarity_filter,
 		"gem_feedback":hud.gem_feedback,"loot_icons":hud.gear_panel.icons.size(),"loot_labels":field.labels.size()})
+	state["dungeon"] = map_snapshot()
+	state["map_open"] = hud.map_open
+	state["map_seed"] = hud.map_seed
+	state["map_theme"] = hud.map_theme
+	state["map_difficulty_choice"] = hud.difficulty_choice
 	state.merge({"difficulty":difficulty,"mixed_stress":mixed_stress,"enemy_ai":enemy_ai.diagnostics,"summons":enemy_ai.summon_total,"zones":enemy_ai.zones.size(),"affix_icons":hud.affix_icons.size(),"monster_types":enemies.filter(func(e): return e.alive).map(func(e): return e.kind),"elite_count":enemies.filter(func(e): return e.alive and not e.affixes.is_empty()).size()})
 	JavaScriptBridge.eval("window.__M01 = " + JSON.stringify(state))
+
+func explore_action(action: StringName, value: int) -> void:
+	match action:
+		&"theme":
+			theme_choice = posmod(value,ProcMap.THEMES.size())
+			hud.map_theme = theme_choice
+		&"seed":
+			fixed_seed = posmod(fixed_seed+value,4294967296)
+			hud.map_seed = fixed_seed
+		&"seed_set":
+			fixed_seed = clampi(value,0,4294967295)
+			hud.map_seed = fixed_seed
+		&"start":
+			start_run(value)
+		&"settle":
+			if guardian_defeated and layout != null and outcome.is_empty():
+				finish("clear")
+
+func step_exploration(delta: float) -> void:
+	var index := layout.room_at(hero.pos)
+	if index != current_room:
+		current_room = index
+		map_art.update_visibility(hero.pos)
+		if index >= 0:
+			var room := layout.rooms[index]
+			room.visited = true
+			if not room.active:
+				room.active = true
+				hud.announce(ProcMap.TYPES[room.type])
+				if room.type==0:
+					room.completed = true
+				else:
+					activate_room(index)
+	if tick_id%10 == 1:
+		map_art.update_visibility(hero.pos)
+	if index < 0:
+		return
+	var room := layout.rooms[index]
+	if room.type in [4,5] and not room.claimed and hero.pos.distance_to(ProcMap.world(room.center))<=1.4:
+		room.claimed = true
+		room.completed = true
+		map_art.claim(index)
+		if room.type == 4:
+			bonus_reward(hero.pos,2)
+			hud.announce("寶箱已領取")
+		else:
+			hero.stats.set_modifier(&"dungeon_altar",{&"attack_damage":{"flat":8.0},&"spell_damage":{"flat":8.0},&"mana_regen":{"flat":2.0}})
+			hero.refill()
+			hud.announce("祭壇已強化 · 生命法力恢復")
+	# Poison pockets in cave ambush rooms, visible on the ground and avoidable.
+	hazard_clock = maxf(0.0,hazard_clock-delta)
+	if layout.theme==2 and room.type==6 and not room.completed and hero.pos.distance_to(ProcMap.world(room.center))<2.2 and hazard_clock<=0:
+		hazard_clock = 1.6
+		combat.effect(ProcMap.world(room.center),0.1,Color("#9dc86a"),0.7,Vector3(4.4,0.035,4.4),"disc")
+		if map_mode != -4:
+			var event := combat.make_event(null,"cave_poison",&"poison",[&"area"])
+			combat.damage(hero,6.0,event,Color("#9dc86a"))
+
+func activate_room(index: int) -> void:
+	var room := layout.rooms[index]
+	# No actor creation before a room is entered. Each plan is deterministic.
+	for spawn in room.spawns:
+		rng.seed = spawn.seed
+		var id: String = spawn.kind
+		var affixes := []
+		var rule: Dictionary = EnemyRules.DIFFICULTIES[difficulty]
+		var elite_chance := float(rule.elite)+ (0.18 if room.type==3 else 0.06 if room.type in [2,6,7] else 0.0)
+		if spawn.elite or rng.randf()<elite_chance:
+			affixes = EnemyRules.roll_affixes(rng,id,int(rule.max))
+		var element: StringName = EnemyRules.ELEMENTS[rng.randi_range(0,3)] if "ward" in affixes else &"fire"
+		var enemy := create_enemy(id,spawn.point,affixes,difficulty,false,element)
+		room_owners[enemy] = index
+		enemy.recovery = maxf(enemy.recovery,0.75)
+	arena.refresh_buckets(enemies)
+
+func complete_room(index: int) -> void:
+	var room := layout.rooms[index]
+	if room.completed:
+		return
+	room.completed = true
+	map_art.clear_hazard(index)
+	if room.seal:
+		seals += 1
+		hud.announce("地下城印記 %d / 3" % seals)
+		if seals == 3:
+			arena.unlock_gate()
+			map_art.barrier.hide()
+			hud.announce("三枚印記 · 守衛房已開啟")
+	if room.type == 6 and not room.claimed:
+		room.claimed = true
+		bonus_reward(ProcMap.world(room.center),2)
+	if index == layout.guardian:
+		guardian_defeated = true
+		hud.announce("守衛已擊敗 · 可結算或繼續探索")
+
+func bonus_reward(point: Vector2, loot_wave: int) -> void:
+	if map_mode != -2:
+		return
+	var roll := Loot.roll(gear_rng,"cryptmaul",layout.theme,loot_wave,1,Loot.PITY-1,gear.unlocked,difficulty)
+	# Bonus caches are guaranteed gear but do not consume or advance kill pity.
+	place_reward(point,roll)
+
+func map_snapshot() -> Dictionary:
+	if layout == null:
+		return {}
+	var rooms: Array = []
+	var remaining := 0
+	var visited := 0
+	var chests := 0
+	var active := 0
+	for r in layout.rooms:
+		remaining += int(r.remaining)
+		visited += int(r.visited)
+		chests += int(r.type==4 and not r.claimed)
+		active += int(r.active and not r.completed)
+		rooms.append({"cell":[r.cell.x,r.cell.y],"type":r.type,"visited":r.visited,"complete":r.completed,"seal":r.seal,"claimed":r.claimed,"remaining":r.remaining})
+	var edges: Array = []
+	for e in layout.links:
+		edges.append([e.x,e.y])
+	return {"theme":layout.theme,"seed":layout.seed_value,"mode":map_mode,"rooms":rooms,"links":edges,"seals":seals,"guardian":guardian_defeated,"guardian_room":layout.guardian,"remaining":remaining,"total":layout.total,"visited":visited,"chests":chests,"active_rooms":active,"room":current_room,"player":[hero.pos.x,hero.pos.y],"chunks":map_art.visible_chunks}

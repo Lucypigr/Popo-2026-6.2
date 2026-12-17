@@ -15,7 +15,7 @@ async function controls(p){
   let old;
   if(baseline){
    const legacy=await context.newPage();await legacy.goto(baseline+"?probe=1",{waitUntil:"domcontentloaded"});
-   await wait(legacy,()=>window.__M01?.version==="0.5.0"&&window.__M01.outcome==="ready");
+   await wait(legacy,v=>window.__M01?.version===v&&window.__M01.outcome==="ready",process.env.POPO_BASELINE_VERSION||"0.5.0");
    const tap=await controls(legacy);
    await tap(729,43);await wait(legacy,()=>window.__M01.gear_open);
    await tap(540,299);await tap(838,554);await wait(legacy,()=>window.__M01.gear_worn.weapon===2);
@@ -31,8 +31,8 @@ async function controls(p){
   if(old) await p.addInitScript(saved=>{if(!sessionStorage.getItem("m06-copied")){for(const [k,v] of Object.entries(saved)) localStorage.setItem(k,v);sessionStorage.setItem("m06-copied","1")}},old);
   await p.goto(url+"?probe=1",{waitUntil:"domcontentloaded"});
   await wait(p,()=>window.__M01?.outcome==="ready");
-  let s=await state(p);assert.equal(s.version,"0.6.0");assert.equal(s.affix_icons,8);
-  if(old){assert.equal(s.gear_worn.weapon,2);assert.equal(s.gem_preset,1);console.log("M05 v2 Web save retained");}
+  let s=await state(p);assert.equal(s.version,process.env.POPO_WEB_VERSION||"0.7.0");assert.equal(s.affix_icons,8);
+  if(old){assert.equal(s.gear_worn.weapon,2);assert.equal(s.gem_preset,1);console.log("Previous v2 Web save retained");}
   const tap=await controls(p);
   await tap(1070,42);await tap(1069,317);await tap(979,179);await wait(p,()=>window.__M01.difficulty===2&&window.__M01.outcome==="");
   s=await state(p);assert.equal(new Set(s.monster_types).size,8);assert.ok(s.elite_count>0);

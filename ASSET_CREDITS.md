@@ -50,3 +50,9 @@ Quaternius 兩項來源的公開下載端回傳配額錯誤，M01 實際匯入 K
 - 墓穴毒獸為專案原創四足低多邊形造型（毒囊、顎、四條腿、獠牙），有專屬 Idle／Run／Attack／Hit／Death 程序動畫；不是既有模型換色。Quaternius [Ultimate Monsters](https://quaternius.com/packs/ultimatemonsters.html) 的 CC0 上游導向 Google Drive 資料夾，未取得可確定單一成員與雜湊的下載，未引入任何 Quaternius 檔案。四個 KayKit 角色及毒獸為 M06 可玩原型素材，M14 仍可替換為正式美術。
 - 八個詞綴 SVG 圖示、警示線／固定區域及毒霧模型、三種警示／鐘聲／突進 WAV 皆為專案原創（圖示與合成音效可由 `tools/make_m06_media.py` 重建）。原 Kenney 命中音效、既有六路聲音池沿用。
 - Noto Sans／Serif CJK TC（SIL OFL 1.1）保留原有字形並納入 M06 介面。
+
+## M07 地下城素材
+
+- Kay Lousberg，[KayKit Dungeon Remastered 1.0](https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0)，固定上游 commit `b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07`；CC0（`assets/m07/LICENSE.txt`）。13 種實際引用的 GLB：寶箱、柱、火炬、拱壁、石磚、岩屑地板、岩石碎塊、破壁、裝飾柱、燭台、鑰匙、木桶、階梯。逐項上游 Git blob、大小、SHA-256、匯入後 SHA-256 及共享 atlas SHA-256 見 `tools/m07_model_sources.json`，`tools/fetch_m07_art.py` 可重建。只下載指定模型與授權，去除各 GLB 重複內嵌的同一張圖集，改引用 `assets/m07/dungeon_texture.png`。模型依碰撞格正規化比例、場景分區及地面批次，不增加即時光源。
+- 石棺、墓碑、祭壇、晶礦、石筍與低矮邊牆為專案原創低多邊形組合幾何；並非上游 KayKit 模型。Kenney Modular Dungeon 來源仍沿用 M01 授權；Modular Cave Kit 直接頁面未取得可核對的下載，腐晶深窟以 KayKit 岩屑／破壁與原創晶礦、石筍替代，不宣稱已匯入 Kenney Cave Kit。M14 可再升級正式場景美術。
+- Noto Sans／Serif CJK TC（SIL OFL 1.1）用 TC 原字型保留既有碼位並新增探索介面所需字形。

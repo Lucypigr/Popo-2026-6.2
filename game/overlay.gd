@@ -10,6 +10,25 @@ signal gear_requested(id: int)
 signal redeem_requested(id: int)
 signal difficulty_changed(index: int)
 signal mixed_changed(enabled: bool)
+signal explore_action(action: StringName, value: int)
+const ProcMap = preload("res://game/procedural_map.gd")
+const MAP_BUTTON := Rect2(302,25,150,36)
+const EXPLORE_BUTTON := Rect2(479,465,194,42)
+const MINI_MAP := Rect2(925,100,196,196)
+const MAP_CLOSE := Rect2(930,103,100,38)
+const MAP_START := Rect2(821,321,208,44)
+const MAP_FIXED := Rect2(821,375,208,44)
+const MAP_PERF := Rect2(821,429,208,38)
+const MAP_SETTLE := Rect2(821,491,208,46)
+const MAP_SEED_MINUS := Rect2(821,282,38,34)
+const MAP_SEED_PLUS := Rect2(991,282,38,34)
+var map_open := false
+var map_data: Dictionary = {}
+var map_mode := 0
+var map_seed := 7072026
+var map_theme := 0
+var seed_field: LineEdit
+const SEED_FIELD := Rect2(862,282,126,34)
 
 enum { AUTO, MOUSE, TOUCH }
 const EnemyRules = preload("res://game/enemy_rules.gd")
@@ -147,6 +166,16 @@ var results_embers := 0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	seed_field = LineEdit.new()
+	add_child(seed_field)
+	seed_field.position = SEED_FIELD.position
+	seed_field.size = SEED_FIELD.size
+	seed_field.max_length = 10
+	seed_field.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	seed_field.placeholder_text = "Seed"
+	seed_field.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+	seed_field.text_submitted.connect(func(_value: String): commit_map_seed())
+	seed_field.hide()
 	combat_icons = Media.load_icons()
 	for id in EnemyRules.AFFIXES:
 		affix_icons[id] = load("res://assets/enemies/icons/"+id+".svg")
@@ -191,6 +220,8 @@ func on_web_touch_cancel(args: Array) -> void:
 		cancel_touch(int(changed.item(index).identifier))
 
 func _process(delta: float) -> void:
+	if seed_field.visible != map_open:
+		seed_field.visible = map_open
 	message_time = maxf(0.0, message_time - delta)
 	legendary_time = maxf(0.0, legendary_time - delta)
 	queue_redraw()
@@ -241,7 +272,7 @@ func auto_attack_held() -> bool:
 	return mouse_attack and not modal_open()
 
 func modal_open() -> bool:
-	return gem_open or gear_panel.opened
+	return gem_open or gear_panel.opened or map_open
 
 func toggle_gear() -> void:
 	if gear_panel.gear == null:
@@ -277,6 +308,26 @@ func announce_legendary(item_name: String) -> void:
 	legendary_time = 3.6
 
 func _input(event: InputEvent) -> void:
+	if map_open:
+		if event is InputEventKey and seed_field.has_focus() and event.physical_keycode != KEY_ESCAPE:
+			return
+		if (event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventScreenDrag) and SEED_FIELD.has_point(event.position):
+			if event is InputEventScreenTouch and event.pressed:
+				seed_field.grab_focus()
+			return
+		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_M,KEY_ESCAPE]:
+			map_open = false
+		elif event is InputEventScreenTouch and event.pressed and not event.canceled:
+			use_touch()
+			map_press(event.position)
+		elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and mouse_available():
+			map_press(event.position)
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_M and not modal_open():
+		toggle_map()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_I or (event.physical_keycode == KEY_ESCAPE and gear_panel.opened):
 			toggle_gear()
@@ -400,6 +451,9 @@ func touch(event: InputEventScreenTouch) -> void:
 	request_skill(data.slot, offset.normalized(), TOUCH if offset.length() >= 17.0 else AUTO)
 
 func interface_press(point: Vector2, mouse: bool) -> bool:
+	if MAP_BUTTON.has_point(point) or (not map_data.is_empty() and not lab_open and MINI_MAP.has_point(point)) or (not result.is_empty() and EXPLORE_BUTTON.has_point(point)):
+		toggle_map()
+		return true
 	if GEAR_BUTTON.has_point(point):
 		toggle_gear()
 		return true
@@ -551,6 +605,8 @@ func _draw() -> void:
 		var plaque := Rect2(414, 84, 324, 47)
 		panel(plaque, Color(0.11, 0.08, 0.12, alpha * 0.82), Color(GOLD, alpha * 0.62))
 		centered(message, Vector2(576, 115), 20, Color(IVORY, alpha), title_face)
+	if not map_data.is_empty() and not lab_open and result.is_empty() and not modal_open():
+		draw_minimap()
 	if lab_open:
 		draw_lab()
 	if not result.is_empty():
@@ -559,6 +615,8 @@ func _draw() -> void:
 		draw_gems()
 	if gear_panel.opened:
 		gear_panel.draw(self)
+	if map_open:
+		draw_map()
 
 func shade_edge() -> void:
 	for i in 14:
@@ -578,7 +636,10 @@ func draw_header() -> void:
 	write(room+" · "+EnemyRules.NAMES[active_difficulty], Vector2(78, 77), 12, MUTE)
 	panel(Rect2(465, 23, 222, 41), PANEL, EDGE)
 	var activity := "敵群 %d / 3    ·    剩餘 %d" % [wave, living] if stress == 0 else "壓力測試    ·    剩餘 %d" % living
+	if not map_data.is_empty():
+		activity = "印記 %d / 3 · 剩餘 %d" % [map_data.seals,map_data.remaining]
 	centered(activity if training_view.is_empty() else "木樁 · 戰鬥測試場", Vector2(576, 49), 16, IVORY)
+	button(MAP_BUTTON,"地下城地圖",map_open)
 	button(GEAR_BUTTON, "背包", gear_panel.opened)
 	button(GEM_BUTTON, "寶石構築台", gem_open)
 	button(QUALITY_BUTTON, "畫質 · 高" if quality else "畫質 · 低", false)
@@ -800,14 +861,16 @@ func draw_result() -> void:
 	panel(Rect2(386, 215, 380, 245), Color("#241b28fa"), GOLD)
 	if result == "ready":
 		centered("餘燼地窖", Vector2(576, 279), 38, IVORY, title_face)
-		centered("穿越三個戰區，擊退三波敵群", Vector2(576, 325), 17, MUTE)
-		button(RESTART_BUTTON, "進入地窖", true)
+		centered("經典三波 · 或探索程序地下城", Vector2(576, 325), 17, MUTE)
+		button(RESTART_BUTTON, "經典模式", false)
+		button(EXPLORE_BUTTON,"探索地下城",true)
 		if gear_panel.gear != null and not gear_panel.gear.pending.is_empty():
 			button(RESULT_LOOT, "整理戰利品 · %d" % gear_panel.gear.pending.size(), false)
 		return
 	centered("地窖已淨空" if result == "clear" else "你倒在地窖", Vector2(576, 284), 34, IVORY, title_face)
 	centered("擊殺 %d    ·    餘燼 %d" % [results_kills, results_embers], Vector2(576, 330), 19, MUTE)
-	button(RESTART_BUTTON, "重新挑戰", true)
+	button(RESTART_BUTTON, "經典模式", false)
+	button(EXPLORE_BUTTON,"探索地下城",true)
 	button(RESULT_LOOT, "整理戰利品 · %d" % gear_panel.gear.pending.size(), false)
 
 func panel(rect: Rect2, fill: Color, outline: Color) -> void:
@@ -985,3 +1048,127 @@ func draw_gems() -> void:
 	button(GEM_REMOVE,"移除寶石",false)
 	write(gem_feedback,Vector2(813,555),17,IVORY)
 	write("配置已保存" if gems.save_ok else "保存失敗",Vector2(813,584),15,MUTE)
+
+func toggle_map() -> void:
+	map_open = not map_open
+	if map_open:
+		seed_field.text = str(map_seed)
+	lab_open = false
+	interrupt_input()
+
+func theme_rect(i: int) -> Rect2:
+	return Rect2(821,145+i*34,208,32)
+
+func commit_map_seed() -> void:
+	if seed_field.text.is_valid_int():
+		explore_action.emit(&"seed_set",clampi(seed_field.text.to_int(),0,4294967295))
+	seed_field.text = str(map_seed)
+	seed_field.release_focus()
+
+func map_press(point: Vector2) -> void:
+	commit_map_seed()
+	if MAP_CLOSE.has_point(point) or MAP_BUTTON.has_point(point):
+		map_open = false
+		return
+	for i in 3:
+		if theme_rect(i).has_point(point):
+			explore_action.emit(&"theme",i)
+			return
+	for i in 3:
+		if Rect2(821+i*70,249,66,30).has_point(point):
+			difficulty_changed.emit(i)
+			return
+	if MAP_SEED_MINUS.has_point(point):
+		explore_action.emit(&"seed",-1)
+		seed_field.text = str(map_seed)
+	elif MAP_SEED_PLUS.has_point(point):
+		explore_action.emit(&"seed",1)
+		seed_field.text = str(map_seed)
+	elif MAP_START.has_point(point):
+		explore_action.emit(&"start",-2)
+	elif MAP_FIXED.has_point(point):
+		explore_action.emit(&"start",-3)
+	elif MAP_PERF.has_point(point):
+		explore_action.emit(&"start",-4)
+	elif MAP_SETTLE.has_point(point) and map_data.get("guardian",false):
+		map_open = false
+		explore_action.emit(&"settle",0)
+
+func draw_minimap() -> void:
+	panel(MINI_MAP,PANEL,EDGE)
+	write("探索 %d%% · 印記 %d/3" % [roundi(100.0*map_data.visited/map_data.rooms.size()),map_data.seals],MINI_MAP.position+Vector2(10,20),13,IVORY)
+	draw_layout(Rect2(MINI_MAP.position+Vector2(8,27),MINI_MAP.size-Vector2(16,53)),false)
+	centered("點擊完整地圖",MINI_MAP.end-Vector2(98,9),12,MUTE)
+
+func draw_map() -> void:
+	draw_rect(Rect2(0,0,1152,648),Color("#100d17d9"))
+	panel(Rect2(92,88,968,485),Color("#231c29fc"),GOLD)
+	write("地下城探索",Vector2(123,133),30,IVORY,title_face)
+	button(MAP_CLOSE,"關閉",false)
+	for i in 3:
+		button(theme_rect(i),ProcMap.THEMES[i],map_theme==i)
+	for i in 3:
+		button(Rect2(821+i*70,249,66,30),EnemyRules.NAMES[i],difficulty_choice==i)
+	button(MAP_SEED_MINUS,"−",false)
+	button(MAP_SEED_PLUS,"+",false)
+
+	button(MAP_START,"新冒險 · 隨機 Seed",true)
+	button(MAP_FIXED,"固定 Seed · 無獎勵",false)
+	button(MAP_PERF,"大型地圖效能測試",map_mode==-4)
+	button(MAP_SETTLE,"完成冒險並結算",map_data.get("guardian",false))
+	if map_data.is_empty():
+		write("選擇主題與難度，開始新的地下城探索。",Vector2(123,195),20,IVORY)
+		write("收集三枚印記，解開最終守衛房。",Vector2(123,239),17,MUTE)
+		write("探索支線，尋找寶箱與強化祭壇。",Vector2(123,275),17,MUTE)
+		write("固定 Seed 可重現上次地圖，不提供正式獎勵。",Vector2(123,332),17,MUTE)
+		write("經典三波及戰鬥測試場仍可從效能測試進入。",Vector2(123,368),17,MUTE)
+		return
+	write("%s · Seed %d%s" % [ProcMap.THEMES[map_data.theme],map_data.seed," · 練習" if map_mode!=-2 else ""],Vector2(123,164),15,MUTE)
+	draw_layout(Rect2(128,182,650,314),true)
+	write("探索 %d%% · 剩餘怪物 %d/%d · 未領寶箱 %d" % [roundi(100.0*map_data.visited/map_data.rooms.size()),map_data.remaining,map_data.total,map_data.chests],Vector2(123,523),16,IVORY)
+	write("金色：印記    綠色：已完成    紫色：目標    灰色：未探索",Vector2(123,549),13,MUTE)
+
+func draw_layout(rect: Rect2, full: bool) -> void:
+	var rooms: Array = map_data.rooms
+	var min_cell := Vector2(rooms[0].cell[0],rooms[0].cell[1])
+	var max_cell := min_cell
+	for room in rooms:
+		var c := Vector2(room.cell[0],room.cell[1])
+		min_cell = min_cell.min(c)
+		max_cell = max_cell.max(c)
+	var span := max_cell-min_cell+Vector2.ONE
+	var pitch := minf(rect.size.x/span.x,rect.size.y/span.y)
+	var base := rect.get_center()-span*pitch*0.5+Vector2.ONE*pitch*0.5-min_cell*pitch
+	var points: Array[Vector2] = []
+	var known := {}
+	for i in rooms.size():
+		var room: Dictionary = rooms[i]
+		points.append(base+Vector2(room.cell[0],room.cell[1])*pitch)
+		if room.visited:
+			known[i] = true
+	for edge in map_data.links:
+		if rooms[edge[0]].visited or rooms[edge[1]].visited:
+			known[edge[0]]=true
+			known[edge[1]]=true
+			draw_line(points[edge[0]],points[edge[1]],Color("#8c7d7e") if rooms[edge[0]].visited and rooms[edge[1]].visited else Color("#49434f"),maxf(2,pitch*0.10),true)
+	if map_data.seals==3:
+		known[map_data.guardian_room]=true
+	for i in rooms.size():
+		if not known.has(i):
+			continue
+		var room: Dictionary = rooms[i]
+		var rr := Rect2(points[i]-Vector2.ONE*pitch*0.34,Vector2.ONE*pitch*0.68)
+		var tint := Color("#3e3745")
+		if room.visited:
+			tint = Color("#526e5b") if room.complete else Color("#815f69") if room.type in [4,5,7] else Color("#50576a")
+		elif i==map_data.guardian_room and map_data.seals==3:
+			tint = Color("#8c608e")
+		draw_rect(rr,tint)
+		draw_rect(rr,GOLD if room.seal and room.visited and not room.complete else Color("#96838a") if room.visited else Color("#58505d"),false,1.5)
+		if full and room.visited:
+			var labels := ["起始","戰鬥","敵群","菁英","寶箱","祭壇","伏擊","守衛"]
+			centered("出口" if room.type==7 and room.complete else labels[room.type],points[i]+Vector2(0,4),clampi(int(pitch*0.20),11,15),IVORY)
+		elif not room.visited:
+			centered("守衛" if full and i==map_data.guardian_room and map_data.seals==3 else "?",points[i]+Vector2(0,4),clampi(int(pitch*0.3),10,16),MUTE)
+	var player := Vector2(map_data.player[0],map_data.player[1])/(ProcMap.TILE*ProcMap.PITCH)
+	draw_circle(base+player*pitch,maxf(3,pitch*0.09),Color("#fff2c2"))

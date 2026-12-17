@@ -78,6 +78,14 @@ func step(delta: float) -> void:
 		var enemy: Actor = game.enemies[i]
 		if not enemy.alive or enemy.kind not in Rules.Catalog.ENEMIES:
 			continue
+		if game.layout != null and enemy.pos.distance_squared_to(game.hero.pos)>625.0:
+			if enemy.windup>0.0 or enemy.dash_left>0.0 or not enemy.special_attack.is_empty():
+				release_warning(enemy)
+			enemy.windup = 0.0
+			enemy.dash_left = 0.0
+			enemy.special_attack = ""
+			enemy.steering = Vector2.ZERO
+			continue
 		var spec := enemy.spec
 		enemy.recover_resources(delta)
 		enemy.recovery = maxf(enemy.recovery-delta,0.0)

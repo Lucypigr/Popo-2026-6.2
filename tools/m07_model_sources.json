@@ -1,0 +1,112 @@
+{
+  "chest": {
+    "path": "addons/kaykit_dungeon_remastered/Assets/gltf/chest.glb",
+    "blob": "534c76a794d4b531a91619871845e92e3ca6e432",
+    "size": 81412,
+    "sha256": "f72fd2201cd42ad399928a0b7bcc34d5b0e6d0624aeaf824fef81852109955f8",
+    "import_sha256": "e3f34ad9325e3382e427538d34f6202ab0c4934a4153f66d55a4ff5a480b4b6e",
+    "atlas_sha256": "f9ae182518f908bd09461a56a430b9ca7369812ac10890224cc6f32e7da3e1ee"
+  },
+  "pillar": {
+    "path": "addons/kaykit_dungeon_remastered/Assets/gltf/pillar.gltf.glb",
+    "blob": "3b228d747c4ef1f9552743880906fc647dabcec3",
+    "size": 25552,
+    "sha256": "e31da496461921475384c62ce761cd23924892bd6f32aeea68bd913545caee33",
+    "import_sha256": "4a5a989becafffbc30ddbce957820ec3a86dc067f02c092c64ffe5d592de4b35",
+    "atlas_sha256": "f9ae182518f908bd09461a56a430b9ca7369812ac10890224cc6f32e7da3e1ee"
+  },
+  "torch": {
+    "path": "addons/kaykit_dungeon_remastered/Assets/gltf/torch_lit.gltf.glb",
+    "blob": "7976a030114d40da7e46ca719f35d973d9d9f55c",
+    "size": 31244,
+    "sha256": "45fcfeb3b129722019d42aef0acae8f6c5f8f6dbdf5d3346ceea1f084b69b396",
+    "import_sha256": "ecbc9ddc6867ffe29bacf4c16030bddda06466096e1fbe9467e5b795eb2de880",
+    "atlas_sha256": "f9ae182518f908bd09461a56a430b9ca7369812ac10890224cc6f32e7da3e1ee"
+  },
+  "arch": {
+    "path": "addons/kaykit_dungeon_remastered/Assets/gltf/wall_arched.gltf.glb",
+    "blob": "d049ace889b606edb5d638b9996aeb580f095387",
+    "size": 69124,
+    "sha256": "916a7d81b8d6ebddb069440a0f9ecb14c9c2a1e5cd7769acf2218d630bd56cb8",
+    "import_sha256": "97161d67e9e33512d569b6aa68f9b666fd527feb74de9eaff8329dfbd3a51b47",
+    "atlas_sha256": "f9ae182518f908bd09461a56a430b9ca7369812ac10890224cc6f32e7da3e1ee"
+  },
+  "floor_stone": {
+    "path": "addons/kaykit_dungeon_remastered/Assets/gltf/floor_tile_large.gltf.glb",
+    "blob": "953468a2f75ae10a673f7f064ccea4b088628f53",
+    "size": 28100,
+    "sha256": "5b6bbbc683f6729d094732056f157a928435de97ec3cf94c341c7465907fe17b",
+    "import_sha256": "1957bad61930e03d70e23d4e8535977d726b562b9ec7779b00361f1ea483df1b",
+    "atlas_sha256": "f9ae182518f908bd09461a56a430b9ca7369812ac10890224cc6f32e7da3e1ee"
+  },
+  "floor_cave": {
+    "path": "addons/kaykit_dungeon_remastered/Assets/gltf/floor_dirt_large_rocky.gltf.glb",
+    "blob": "280dd6f91bef8de1f60b1d5cab0e887bd1c43635",
+    "size": 30216,
+    "sha256": "f83d503c0ab16aaaa48b4e1680a2aaf7f975a63e376b6dc8e48032c702521d8f",
+    "import_sha256": "52572c585a223286028f714f57d33751c096289c697852472e3147d0880e5f23",
+    "atlas_sha256": "f9ae182518f908bd09461a56a430b9ca7369812ac10890224cc6f32e7da3e1ee"
+  },
+  "rock": {
+    "path": "addons/kaykit_dungeon_remastered/Assets/gltf/rubble_large.gltf.glb",
+    "blob": "4ddb08100ba5203d1ef7427c54d0ceb3868f170c",
+    "size": 60196,
+    "sha256": "0292da1b5788a5a52b616d5d27d3270c676a5fbf9e921b6dd3dc30364d355b54",
+    "import_sha256": "4bbde7c4b73d5f47aeddf36453e3c95f97e546061941083e02a1843279e81726",
+    "atlas_sha256": "f9ae182518f908bd09461a56a430b9ca7369812ac10890224cc6f32e7da3e1ee"
+  },
+  "cave_wall": {
+    "path": "addons/kaykit_dungeon_remastered/Assets/gltf/wall_broken.gltf.glb",
+    "blob": "c67687c36ed383eed5708580cd7c80977f6ace3f",
+    "size": 69276,
+    "sha256": "ee7598ef2b88aaeb7b61e46d5f1da1a059de3860b080b38b7a507ca2f461302c",
+    "import_sha256": "b37f77e5806e3a7b62841728e2696e6ef35051baf13806a7c45953692d55b736",
+    "atlas_sha256": "f9ae182518f908bd09461a56a430b9ca7369812ac10890224cc6f32e7da3e1ee"
+  },
+  "shrine_column": {
+    "path": "addons/kaykit_dungeon_remastered/Assets/gltf/pillar_decorated.gltf.glb",
+    "blob": "7eda56c427e1824bca02b03f1eca93696302a1aa",
+    "size": 62460,
+    "sha256": "eecf7d454a1b6767a113e2490cb1536134abea0b57329a50cf2250d3ed8e2f65",
+    "import_sha256": "08e6d961e86f4ec2a363f58aa6b7b2720c63e59ac756ee16910f91d7cbf6d179",
+    "atlas_sha256": "f9ae182518f908bd09461a56a430b9ca7369812ac10890224cc6f32e7da3e1ee"
+  },
+  "candle": {
+    "path": "addons/kaykit_dungeon_remastered/Assets/gltf/candle_triple.gltf.glb",
+    "blob": "c8c7e63300d6b689607be6f13d828348f0ecc2e6",
+    "size": 28240,
+    "sha256": "3536f0a55df50c728ec9c369c4a6a81c913b33a507ac4a192d418d28fd6677c2",
+    "import_sha256": "ae992270ea7e8e4912309eed2bbfe56450170c728578d907b5b1f897d0559809",
+    "atlas_sha256": "f9ae182518f908bd09461a56a430b9ca7369812ac10890224cc6f32e7da3e1ee"
+  },
+  "key": {
+    "path": "addons/kaykit_dungeon_remastered/Assets/gltf/key.gltf.glb",
+    "blob": "4686f074eb25d66451c537084ebda255d4954c38",
+    "size": 24432,
+    "sha256": "e9ea072e6e5f8b1f049677f62144d9ae1dcc1cfd2252aec54b42bec29d518dff",
+    "import_sha256": "9874de2ca155b9ce373dc60d3fb6077a72a312f224cfbb12b9bc2beaae03a6a5",
+    "atlas_sha256": "f9ae182518f908bd09461a56a430b9ca7369812ac10890224cc6f32e7da3e1ee"
+  },
+  "barrel": {
+    "path": "addons/kaykit_dungeon_remastered/Assets/gltf/barrel_large.gltf.glb",
+    "blob": "7a88d9bcca79d21b2033a1681b71577fe06e8717",
+    "size": 44292,
+    "sha256": "9fae6a79056241baf253fe9272dc7a7ddb174e1caf153eb5013c58a596722148",
+    "import_sha256": "6ce4ed782c3b89e97beea72c163ee135206eb59eb4b3f94a9ba841009777edb1",
+    "atlas_sha256": "f9ae182518f908bd09461a56a430b9ca7369812ac10890224cc6f32e7da3e1ee"
+  },
+  "stairs": {
+    "path": "addons/kaykit_dungeon_remastered/Assets/gltf/stairs.gltf.glb",
+    "blob": "e780d3d62d3fb62055ded1f0c7aaf0e917f60e32",
+    "size": 43368,
+    "sha256": "5ba16e5d919aaa8958435c4b73c1f8a94c98febeacf716faa1359f24e6b27d70",
+    "import_sha256": "68c1e68421eff650b26edb39e4582461d1fb8d35959b3cdcf26e5bfd6f4ee111",
+    "atlas_sha256": "f9ae182518f908bd09461a56a430b9ca7369812ac10890224cc6f32e7da3e1ee"
+  },
+  "license": {
+    "path": "LICENSE.txt",
+    "blob": "686cf4ee3931b75d4ecfac6308f9d3287553748c",
+    "size": 829,
+    "sha256": "c5f17abf619731f57f6bbff450f6484214605c13aa96bb75bbcfc70930941ff7"
+  }
+}

@@ -762,6 +762,236 @@
   "notes": [
     "m02 label = M07 baseline; m03 label = M08 candidate. Earlier runs were on an overloaded shared host; final 100 ABBA comparison after common-path optimization and lower host load.",
     "Final 100 ordinary pairs show approximately 8.7% and 13.0% lower FPS. Do not claim no reduction; no repeat of 36–41% severe reduction.",
-    "Headless high-load CPU runs predate the final common-path optimization; no iPhone or hardware-GPU measurement."
+    "Final and pre-fast-path high-load headless CPU samples are preserved; no iPhone or hardware-GPU measurement."
+  ],
+  "cpu_final_fast_path": [
+    {
+      "deploy": {
+        "minion": 0,
+        "totem": 0,
+        "trap": 0
+      },
+      "hits": 47,
+      "median_ms": 0.186066666666667,
+      "mode": "base",
+      "peak_bolts": 7,
+      "population": 25,
+      "samples": [
+        0.144005555555556,
+        0.177683333333333,
+        0.186066666666667,
+        0.266616666666667,
+        0.269311111111111
+      ]
+    },
+    {
+      "deploy": {
+        "minion": 6,
+        "totem": 2,
+        "trap": 0
+      },
+      "hits": 196,
+      "median_ms": 0.446388888888889,
+      "mode": "deploy",
+      "peak_bolts": 12,
+      "population": 25,
+      "samples": [
+        0.308227777777778,
+        0.358866666666667,
+        0.446388888888889,
+        0.513438888888889,
+        0.528355555555556
+      ]
+    },
+    {
+      "deploy": {
+        "minion": 0,
+        "totem": 0,
+        "trap": 0
+      },
+      "hits": 205,
+      "median_ms": 0.38175,
+      "mode": "projectile",
+      "peak_bolts": 15,
+      "population": 25,
+      "samples": [
+        0.127683333333333,
+        0.184166666666667,
+        0.38175,
+        0.41885,
+        0.469716666666667
+      ]
+    },
+    {
+      "deploy": {
+        "minion": 0,
+        "totem": 0,
+        "trap": 0
+      },
+      "hits": 65,
+      "median_ms": 0.497222222222222,
+      "mode": "base",
+      "peak_bolts": 8,
+      "population": 50,
+      "samples": [
+        0.396327777777778,
+        0.4577,
+        0.497222222222222,
+        0.504172222222222,
+        0.568338888888889
+      ]
+    },
+    {
+      "deploy": {
+        "minion": 6,
+        "totem": 2,
+        "trap": 0
+      },
+      "hits": 230,
+      "median_ms": 0.828922222222222,
+      "mode": "deploy",
+      "peak_bolts": 12,
+      "population": 50,
+      "samples": [
+        0.742111111111111,
+        0.756922222222222,
+        0.828922222222222,
+        0.836905555555556,
+        1.54108333333333
+      ]
+    },
+    {
+      "deploy": {
+        "minion": 0,
+        "totem": 0,
+        "trap": 0
+      },
+      "hits": 396,
+      "median_ms": 0.774611111111111,
+      "mode": "projectile",
+      "peak_bolts": 16,
+      "population": 50,
+      "samples": [
+        0.285288888888889,
+        0.301655555555556,
+        0.774611111111111,
+        0.945333333333333,
+        1.02065
+      ]
+    },
+    {
+      "deploy": {
+        "minion": 0,
+        "totem": 0,
+        "trap": 0
+      },
+      "hits": 113,
+      "median_ms": 1.23693333333333,
+      "mode": "base",
+      "peak_bolts": 10,
+      "population": 100,
+      "samples": [
+        1.07885,
+        1.19762777777778,
+        1.23693333333333,
+        1.27298888888889,
+        1.39029444444444
+      ]
+    },
+    {
+      "deploy": {
+        "minion": 6,
+        "totem": 2,
+        "trap": 0
+      },
+      "hits": 274,
+      "median_ms": 1.67748888888889,
+      "mode": "deploy",
+      "peak_bolts": 14,
+      "population": 100,
+      "samples": [
+        1.41652777777778,
+        1.5213,
+        1.67748888888889,
+        1.82819444444444,
+        2.11555555555556
+      ]
+    },
+    {
+      "deploy": {
+        "minion": 0,
+        "totem": 0,
+        "trap": 0
+      },
+      "hits": 882,
+      "median_ms": 0.910361111111111,
+      "mode": "projectile",
+      "peak_bolts": 20,
+      "population": 100,
+      "samples": [
+        0.611994444444444,
+        0.753855555555556,
+        0.910361111111111,
+        1.46332777777778,
+        1.72198333333333
+      ]
+    },
+    {
+      "deploy": {
+        "minion": 0,
+        "totem": 0,
+        "trap": 0
+      },
+      "hits": 29,
+      "median_ms": 0.104083333333333,
+      "mode": "base",
+      "peak_bolts": 2,
+      "population": -4,
+      "samples": [
+        0.0478666666666667,
+        0.0653166666666667,
+        0.104083333333333,
+        0.121638888888889,
+        0.179694444444444
+      ]
+    },
+    {
+      "deploy": {
+        "minion": 6,
+        "totem": 2,
+        "trap": 0
+      },
+      "hits": 56,
+      "median_ms": 0.110377777777778,
+      "mode": "deploy",
+      "peak_bolts": 7,
+      "population": -4,
+      "samples": [
+        0.0902,
+        0.0958111111111111,
+        0.110377777777778,
+        0.201911111111111,
+        0.312722222222222
+      ]
+    },
+    {
+      "deploy": {
+        "minion": 0,
+        "totem": 0,
+        "trap": 0
+      },
+      "hits": 73,
+      "median_ms": 0.101316666666667,
+      "mode": "projectile",
+      "peak_bolts": 11,
+      "population": -4,
+      "samples": [
+        0.0930111111111111,
+        0.09345,
+        0.101316666666667,
+        0.179255555555556,
+        0.319605555555556
+      ]
+    }
   ]
 }

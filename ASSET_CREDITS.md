@@ -63,3 +63,15 @@ Quaternius 兩項來源的公開下載端回傳配額錯誤，M01 實際匯入 K
 - 22 個原創確定性合成施放 WAV，`tools/make_m08_audio.py` 可重建，無第三方取樣；沿用六路音效池及 Kenney 命中音效／粒子。召喚盟友沿用已匯入 KayKit CC0 骸兵、骨弓手與盾衛模型、移動／待機／攻擊動畫；加青色地環及頂部盟友標記，不另下載重複 GLB。
 - 陷阱三款（交叉震板、冰晶、毒囊）、圖騰三款（火焰核柱、雷晶尖碑、庇護盾碑）為專案原創幾何，使用共享網格與材質、啟用脈衝及現有範圍效果池。召喚模型與部署物仍是可玩低多邊形原型，M14 再精修。所有 50 個圖示、22 WAV 已實際匯入並由 HUD／戰鬥引用。
 - Noto Sans／Serif CJK TC（SIL OFL 1.1）保留原字碼並加入新寶石與試玩 UI 字形。
+
+## M08.1 美術與渲染候選
+
+所有新增原始輸入（11 個下載檔）、確切 URL、大小、SHA-256、zip 內選定成員及 57 個運行檔雜湊見 `tools/m081_sources.json`；`python tools/fetch_m081_art.py --fetch --cache <cache>` 可驗證已固定的來源，`--rebuild-png-and-graves` 可重建 PNG 與墓園 GLB（已在獨立目錄逐檔核對成功）。只使用選取的資料檔，未執行第三方素材庫內的程式。
+
+- **Kenney，Graveyard Kit 5.0，CC0**：[來源](https://opengameart.org/content/graveyard-kit)，原始 `kenney_graveyard-kit_5.0.zip`，授權 `assets/m081/graveyard-LICENSE.txt`。14 個 GLB（棺、碑、祭壇、矮牆、火盆、尖碑、柱、甕、墓框、十字碑、燈、岩石、墓門、骸骨靶）；共用一張 `grave_colormap.png`，僅變更圖集 URI。實際引用於經典場景、三大地窖、三陷阱三圖騰、練習靶。
+- **br-n518，Spider 2，CC0**：[來源](https://opengameart.org/content/spider-2)，`spider_1.blend`。匯入真正八足有骨架模型與原 IDLE／WALK／ATTACK；原圖檔缺少而改用專案原創三種甲殼材質，另製作 HIT／DEATH 動畫。Blender 4.3.2 以 `--disable-autoexec` 開啟，執行本專案 `tools/m081_convert_spider.py`；輸出 `grave_beast.glb` 實際替換毒獸，不是換色程序模型。未匯入 Quaternius 未可核對的壓縮檔。
+- **agdg reject，Low Poly Cave Assets，CC0**：[來源](https://opengameart.org/content/low-poly-cave-assets)，三個 OBJ 與 `texture_15.png`，以專案 `tools/m081_convert_cave.py` 轉換，`tools/m081_pack_models.py <cache>` 去除重複內嵌貼圖及設定實際 PBR tint，整理為三個 GLB（`stalagmite`、`cave_column`、`crystal`）共用 `cave_colormap.png`。晶礦採真實第二款石筍網格與專案修改材質，並非獨立原生晶礦造型；後續仍可替換。
+- **Kay Lousberg，KayKit Adventurers 1.0，CC0**：[固定上游 672074b](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/tree/672074b73ba276876a19e8816ecdc5241817ab47)。取 `crossbow_1handed.gltf`、BIN 與同版 `rogue_texture.png`，Git blob 與 SHA-256 均核對，以 `tools/m081_pack_models.py` 合併為 `crossbow.glb`／`crossbow_texture.png` 並安裝於弓手的手骨，取代原創短弓幾何。
+- **Kenney，Particle Pack，CC0**：[官方頁面](https://kenney.nl/assets/particle-pack)，沿用 M02 原始固定 zip 雜湊，28 張 256px 以下平滑粒子遮罩（斬擊、煙霧、火、火花、軌跡、法陣）。將原黑背景亮度轉為透明 alpha，保留輪廓；遊戲依屬性套色，保留線性過濾。
+- **rubberduck，25 special effects rendered with Blender，CC0**：[來源](https://opengameart.org/content/25-special-effects-rendered-with-blender)，`blender-volumetric-particles-effects.zip`，六組八格 atlas（火、霜、毒霧、火柱、法環、震波）。每一原始 PNG 成員及雜湊都已記錄，只取特效圖像，不執行 Blender 預設檔；512×256 圖集，以 128px atlas frame 共用物件池。
+- 70 顆寶石及十件裝備已使用非像素 Game-icons SVG（CC BY 3.0，M03/M05/M08 作者與版本紀錄沿用），不重新下載；地面掉寶改引用相同圖示的 billboard 及透明稀有光柱。主角、其餘七怪物、三盟友維持 M01/M06 已有 CC0 rig 模型及動畫。模型與貼圖分層縮放、低畫質保留合格透明粒子。三個新增場景圖集啟用 mipmaps；特效 atlas 不生成 mipmap 以避免跨格滲色。

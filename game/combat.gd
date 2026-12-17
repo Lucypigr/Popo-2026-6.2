@@ -12,6 +12,8 @@ const Rules = preload("res://game/damage_rules.gd")
 const Ailments = preload("res://game/ailments.gd")
 const Context = preload("res://game/combat_context.gd")
 const Media = preload("res://game/battle_media.gd")
+const Visual = preload("res://game/visual_fx.gd")
+var visual := Visual.new()
 const BOLT_LIMIT := 96
 const EFFECT_LIMIT := 100
 const NUMBER_LIMIT := 36
@@ -195,7 +197,7 @@ func cast_internal(id: String, aim: Vector2, manual: bool, context: Context, dep
 		event.offense[&"penetration_poison"] = float(event.offense.get(&"penetration_poison",0.0)) + 0.15
 	publish(&"cast", event)
 	media.play(StringName(id) if media.clips.has(StringName(id)) else &"cast")
-	element_burst(hero.pos + direction * 0.75, spec.element, spec.color, 0.70)
+	burst_sprite(hero.pos + direction * 0.75, visual.cast_texture(id,spec.element), spec.color, 1.35, 0.40, 0.85)
 	execute_skill(spec, direction, manual, event, available)
 	if spec.kind != &"deploy" and event.gem.has("split"):
 		for sign_value in [-1,1]:
@@ -336,8 +338,7 @@ func execute_skill(spec: Dictionary, direction: Vector2, manual: bool, event: Di
 			for i in (5 if high_quality else 3):
 				var at: Vector2 = origin + direction * spec.reach * (i+1)/5.0
 				if arena.line_clear(origin,at):
-					var fx := effect(at,0.16,spec.color,0.32,Vector3(0.9,0.25,1.5),"spire")
-					fx.rotation.y = atan2(direction.x,direction.y)
+					ground_fx(at,0.12,spec.color,0.32,Vector2(1.15,1.6),"dirt_02" if event.skill=="earth_rend" else "trace_01",atan2(direction.x,direction.y))
 		&"nova":
 			radial(origin,spec.radius,spec.power,event,spec.color,&"nova")
 		&"field",&"spin":
@@ -405,35 +406,44 @@ func acquire_deploy(spec: Dictionary) -> Node3D:
 		add_child(ally)
 		var model := "cinderling" if spec.role == "melee" else "bone_archer" if spec.role == "ranged" else "shield_guard"
 		ally.setup(art,model,{"health":1.0,"size":0.83,"color":Color("#9ed9b3")},hero.pos)
-		art.piece(ally,Vector3(0,0.08,0),Vector3(1.45,0.045,1.45),Color("#65f4c4"),"disc",true)
-		art.piece(ally,Vector3(0,2.1,0),Vector3(0.20,0.45,0.20),Color("#8ef9d6"),"spire",true)
+		var seal := MeshInstance3D.new()
+		seal.mesh=visual.plane
+		seal.material_override=visual.material("magic_02",Color("#65f4c4"))
+		seal.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ally.add_child(seal)
+		seal.scale=Vector3(1.6,1.0,1.6)
+		seal.position.y=0.07
+		var marker := Sprite3D.new()
+		marker.texture=visual.texture("symbol_02")
+		marker.pixel_size=0.30/float(marker.texture.get_width())
+		marker.modulate=Color("#8ef9d6")
+		marker.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		marker.position.y=2.1
+		marker.shaded=false
+		ally.add_child(marker)
 		node = ally
 	else:
 		node = Node3D.new()
 		add_child(node)
 		var color: Color = spec.color
-		art.piece(node,Vector3(0,0.08,0),Vector3(1.15,0.12,1.15),Color("#497c77"),"disc",true)
-		if spec.deploy == "trap":
-			art.piece(node,Vector3(0,0.21,0),Vector3(0.75,0.26,0.75),Color("#544952"))
-			if spec.role == "cloud":
-				art.piece(node,Vector3(0,0.52,0),Vector3(0.78,0.68,0.78),color,"orb",true)
-			elif spec.role == "freeze":
-				art.piece(node,Vector3(0,0.6,0),Vector3(0.5,0.95,0.5),color,"spire",true)
-			else:
-				art.piece(node,Vector3(0,0.43,0),Vector3(0.9,0.16,0.2),color)
-				art.piece(node,Vector3(0,0.43,0),Vector3(0.2,0.16,0.9),color)
-			for j in 4:
-				var v := Vector2.from_angle(j*PI/2.0)*0.52
-				art.piece(node,Vector3(v.x,0.36,v.y),Vector3(0.22,0.52,0.22),color,"spire",true)
-		else:
-			art.piece(node,Vector3(0,0.63,0),Vector3(0.55,1.2,0.55),Color("#655464"),"spire")
-			if spec.role == "chain":
-				art.piece(node,Vector3(0,1.44,0),Vector3(0.55,0.78,0.55),color,"spire",true)
-			elif spec.role == "guard":
-				art.piece(node,Vector3(0,1.22,0),Vector3(0.95,0.82,0.20),color,"block",true)
-			else:
-				art.piece(node,Vector3(0,1.44,0),Vector3(0.55,0.65,0.55),color,"orb",true)
-			art.piece(node,Vector3(0,0.25,0),Vector3(0.95,0.20,0.95),color,"disc",true)
+		# Six differentiated, sourced models; actual deployment range indicated by
+		# textured rune plate. Each is pooled just as the previous primitive.
+		var base := "trap_base" if spec.role=="blast" else "urn" if spec.role=="cloud" else "lantern"
+		if spec.deploy=="totem":
+			base = "shrine" if spec.role=="ranged" else "obelisk" if spec.role=="chain" else "ward"
+		art.imported_prop(node,"res://assets/m081/"+base+".glb",Vector3.ZERO,1.05,1.52 if spec.deploy=="totem" else 0.65)
+		if spec.deploy=="totem" and spec.role=="ranged":
+			art.imported_prop(node,"res://assets/m081/brazier.glb",Vector3(0,1.22,0),0.67,0.40)
+		elif spec.deploy=="totem" and spec.role=="chain":
+			art.imported_prop(node,"res://assets/m081/crystal.glb",Vector3(0,1.18,0),0.47,0.64)
+		var seal := MeshInstance3D.new()
+		seal.mesh = visual.plane
+		seal.material_override = visual.material("magic_02" if spec.deploy=="totem" else "magic_03",color)
+		seal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(seal)
+		seal.scale = Vector3(1.55,1.0,1.55)
+		seal.position.y = 0.05
+
 	pool.append(node)
 	deploy_pool[key] = pool
 	return node
@@ -583,20 +593,22 @@ func radial(center: Vector2, radius: float, power: float, event: Dictionary, col
 		if gem_shape_fx <= 0:
 			return
 		gem_shape_fx -= 1
-	var count := 5 if crowded and derived else 10 if high_quality else 6
-	for i in count:
-		var angle := i * TAU / count + (clock * 4.0 if style == &"spin" else 0.0)
-		var dir := Vector2.from_angle(angle)
-		var at := center + dir * radius
-		if arena.line_clear(center,at):
-			if style == &"spin":
-				beam(center+dir*radius*0.48,at+dir.orthogonal()*0.75,0.65,color,0.21,0.15)
-			elif style == &"nova":
-				beam(center+dir*0.5,at,0.21,color,0.28,0.10)
-			else:
-				beam(at,center+dir.rotated(TAU/count)*radius,0.14,color,0.53 if style == &"field" else 0.24,0.14)
-	if style == &"field":
-		element_burst(center,&"fire",color,1.5)
+	var element: StringName = event.get("element",&"physical")
+	var ring := "twirl_02" if style == &"spin" else "magic_03" if style == &"nova" else "circle_02"
+	if style in [&"burst",&"aftershock",&"disaster"]:
+		ring = "scorch_02" if style == &"burst" else "circle_04"
+	if style == &"electric":
+		ring = "magic_04"
+	ground_fx(center,0.08,color,0.31 if style != &"field" else 0.52,Vector2.ONE*radius*2.1,ring,clock*3.0 if style==&"spin" else 0.0)
+	if not crowded or not derived:
+		var effect_id: String = "earth_shock" if style == &"aftershock" else "impact_fire" if style == &"disaster" else Visual.ELEMENT.get(element,"scorch_02")
+		if style == &"spin":
+			effect_id = "twirl_01"
+		elif style == &"electric":
+			effect_id = "spark_03"
+		elif style == &"field" and element == &"fire":
+			effect_id = "flame_column"
+		burst_sprite(center,effect_id,color,minf(radius*1.35,4.5),0.42,0.73)
 
 func run_trigger(request: Dictionary) -> void:
 	if request.variant == &"":
@@ -674,14 +686,12 @@ func arc(spec: Dictionary, direction: Vector2, event: Dictionary) -> void:
 		var offset: Vector2 = target.pos - origin
 		if (offset.length_squared() < 0.16 or offset.normalized().dot(direction) >= cutoff) and arena.line_clear(origin, target.pos):
 			damage(target, spec.power, event, spec.color)
-	var slices := 12 if high_quality else 7
-	var previous: Vector2 = origin + direction.rotated(deg_to_rad(-spec.arc * 0.5)) * spec.reach
-	for index in range(1, slices + 1):
-		var angle := deg_to_rad(-spec.arc * 0.5 + spec.arc * index / slices)
-		var endpoint: Vector2 = origin + direction.rotated(angle) * spec.reach
-		if arena.line_clear(origin, endpoint):
-			beam(previous, endpoint, 0.29, spec.color, 0.21, 0.145)
-		previous = endpoint
+	var theta := deg_to_rad(float(spec.arc)*0.5)
+	var sweep := "slash_04" if event.skill=="ash_strike" else "slash_02" if spec.element==&"cold" else "slash_01"
+	if spec.arc < 30.0:
+		sweep = "trace_01"
+	var center := origin+direction*float(spec.reach)*0.51
+	ground_fx(center,0.28,spec.color,0.23,Vector2(maxf(0.7,sin(theta)*spec.reach*2.0),spec.reach*1.1),sweep,atan2(direction.x,direction.y))
 
 func chain(spec: Dictionary, direction: Vector2, manual: bool, event: Dictionary) -> void:
 	var visited := {}
@@ -766,11 +776,15 @@ func launch(index: int, start: Vector2, direction: Vector2, speed: float, reach:
 	bolt["extended"] = friendly and (bolt["return"] or bolt["pulse"] or bolt["trail"] or bolt["homing"] or gem.has("far") or gem.has("close"))
 	bolt["next_seek"] = clock
 	bolt["reach"] = reach
-	bolt.node.mesh = art.shape("spire" if (event.skill in ["corrosion_spear","bone_archer"] or spec.get("blade",false)) else "orb")
-	bolt.node.material_override = art.material(color, true)
-	bolt.node.scale = Vector3(0.19,1.16,0.19) if (event.skill in ["corrosion_spear","bone_archer"] or spec.get("blade",false)) else Vector3(0.39, 0.29, 0.68) if friendly else Vector3(0.37, 0.35, 0.45)
+	var texture_id := visual.projectile_texture(event.skill,event.get("element",&"physical"))
+	bolt.node.mesh = visual.plane
+	bolt.node.material_override = visual.material(texture_id,Color(color,0.95))
+	var slender: bool = event.skill in ["corrosion_spear","bone_archer","crystal_arrow","bone_fan"] or spec.get("blade",false)
+	bolt.node.scale = Vector3(0.55,1.0,1.85) if slender else Vector3(1.2,1.0,1.65) if friendly else Vector3(0.8,1.0,1.05)
+	if event.skill=="storm_orb":
+		bolt.node.scale=Vector3(1.7,1,1.7)
 	bolt.node.position = Vector3(start.x, 0.82, start.y)
-	bolt.node.rotation = Vector3(PI/2 if (event.skill in ["corrosion_spear","bone_archer"] or spec.get("blade",false)) else 0.0,atan2(direction.x,direction.y),0.0)
+	bolt.node.rotation = Vector3(0.0,atan2(direction.x,direction.y),0.0)
 	bolt.node.show()
 
 func tick(delta: float) -> void:
@@ -919,7 +933,12 @@ func animate(delta: float) -> void:
 		entry.node.visible = entry.life > 0.0
 		if entry.node.visible:
 			var remaining := float(entry.life) / float(entry.total)
-			entry.node.modulate.a = remaining * 0.65
+			entry.node.modulate.a = minf(1.0,remaining*2.3)*float(entry.get("opacity",0.92))
+			var frames: Array = entry.get("frames",[])
+			if frames.size()>1:
+				var frame := mini(frames.size()-1,int((1.0-remaining)*frames.size()))
+				if entry.node.texture != frames[frame]:
+					entry.node.texture = frames[frame]
 			entry.node.scale = Vector3.ONE * float(entry.size) * (1.5 - remaining * 0.5)
 	for fx in effects:
 		if fx.life <= 0.0:
@@ -928,7 +947,7 @@ func animate(delta: float) -> void:
 		fx.node.visible = fx.life > 0.0
 		if fx.node.visible:
 			var ratio := 0.25 + 0.75 * float(fx.life) / float(fx.total)
-			fx.node.scale = fx.size * Vector3(ratio, ratio, 1.0)
+			fx.node.scale = fx.size if fx.get("ground",false) else fx.size * Vector3(ratio, ratio, 1.0)
 	for number in numbers:
 		if number.life <= 0.0:
 			continue
@@ -1081,7 +1100,7 @@ func present_hit(target: Actor, result: Dictionary, color: Color) -> void:
 	if result.blocked:
 		element_burst(target.pos, &"cold", Color("#d8e6ff"), 1.05)
 	else:
-		spark(target.pos, 0.99, color, 0.17, (0.70 if result.critical else 0.44) * float(target.spec.size))
+		burst_sprite(target.pos,"scorch_02" if result.critical else "star_04",color,(1.28 if result.critical else 0.86)*float(target.spec.size),0.22,0.99)
 	if high_quality or target == hero:
 		var number := numbers[number_index]
 		number_index = (number_index + 1) % NUMBER_LIMIT
@@ -1092,56 +1111,55 @@ func present_hit(target: Actor, result: Dictionary, color: Color) -> void:
 		number.node.position = Vector3(target.pos.x, 1.65 * float(target.spec.size), target.pos.y)
 		number.node.show()
 
+func burst_sprite(at: Vector2, id: String, color: Color, size: float, life: float, height: float) -> void:
+	var limit := PARTICLE_LIMIT if high_quality else 8
+	particle_index %= limit
+	var entry := particles[particle_index]
+	particle_index = (particle_index + 1) % limit
+	var sprite: Sprite3D = entry.node
+	var frames := visual.sequence(id)
+	entry.frames = frames
+	sprite.texture = frames[0]
+	sprite.pixel_size = 1.0/float(sprite.texture.get_width())
+	sprite.position = Vector3(at.x,height,at.y)
+	sprite.modulate = Color(Color.WHITE.lerp(color,0.38) if frames.size()>1 else color,0.93)
+	sprite.scale = Vector3.ONE*size
+	entry.life = life
+	entry.total = life
+	entry.size = size
+	entry.opacity = 0.93
+	sprite.show()
+	if media.probe_enabled:
+		probe_particle_count += 1
+
 func element_burst(at: Vector2, element: StringName, color: Color, size: float) -> void:
-	if not high_quality:
-		spark(at, 0.74, color, 0.15, size * 0.51)
-		return
-	var height := 0.43 if element == &"cold" else 0.80
-	var texture: Texture2D = PARTICLE_TEXTURES.get(element)
-	if texture != null:
-		var entry := particles[particle_index]
-		particle_index = (particle_index + 1) % PARTICLE_LIMIT
-		var sprite: Sprite3D = entry.node
-		sprite.texture = texture
-		sprite.pixel_size = 1.32 / float(texture.get_width())
-		sprite.position = Vector3(at.x, height, at.y)
-		sprite.modulate = Color(color, 0.65)
-		sprite.scale = Vector3.ONE * size
-		entry.life = 0.36 if element == &"poison" else 0.25
-		entry.total = entry.life
-		entry.size = size
-		sprite.show()
-		if media.probe_enabled:
-			probe_particle_count += 1
-	var count := 3 if element in [&"physical", &"fire"] else 5
-	for i in count:
-		var heading := Vector2.from_angle(i * TAU / count)
-		var spot := at + heading * size * 0.39
-		match element:
-			&"lightning":
-				beam(at, spot + heading * 0.38, height + i * 0.04, color, 0.13, 0.075)
-			&"cold":
-				var shard := effect(spot, height, color, 0.25, Vector3(0.13, 0.43, 0.13) * size, "block")
-				shard.rotation.z = -0.55 + i * 0.24
-			&"poison":
-				spark(spot, height + (i % 2) * 0.26, color, 0.34, 0.33 * size)
-			&"fire":
-				var flame := effect(spot, height, color, 0.21, Vector3(0.24, 0.64, 0.24) * size, "block")
-				flame.rotation.z = -0.28 + i * 0.28
-			_:
-				beam(spot, spot + heading * 0.30, height, color, 0.12, 0.075)
+	burst_sprite(at,Visual.ELEMENT.get(element,"star_04"),color,maxf(0.8,size*1.65),0.40,0.78)
+
+func ground_fx(at: Vector2, height: float, color: Color, life: float, size: Vector2, texture_id: String, angle: float = 0.0) -> void:
+	var fx := effects[effect_index]
+	effect_index = (effect_index + 1) % EFFECT_LIMIT
+	fx.life = life
+	fx.total = life
+	fx.size = Vector3(size.x,1.0,size.y)
+	fx.ground = true
+	fx.node.mesh = visual.plane
+	fx.node.material_override = visual.material(texture_id,Color(color,0.88))
+	fx.node.position = Vector3(at.x,height,at.y)
+	fx.node.rotation = Vector3(0.0,angle,0.0)
+	fx.node.scale = fx.size
+	fx.node.show()
 
 func beam(from: Vector2, to: Vector2, height: float, color: Color, life: float, width: float) -> void:
-	var point := (from + to) * 0.5
-	var fx := effect(point, height, color, life, Vector3(width, width, maxf(0.035, from.distance_to(to))), "block")
-	var offset := to - from
-	fx.rotation.y = atan2(offset.x, offset.y)
+	var offset := to-from
+	ground_fx((from+to)*0.5,height,color,life,Vector2(maxf(width*4.0,0.28),maxf(0.035,offset.length())), "spark_06" if color.b>color.r*0.9 and color.b>color.g*1.1 else "trace_03",atan2(offset.x,offset.y))
 
 func spark(at: Vector2, height: float, color: Color, life: float, size: float) -> void:
-	effect(at, height, color, life, Vector3.ONE * size, "orb")
+	burst_sprite(at,"star_04",color,maxf(0.35,size*1.8),life,height)
 
 func attack_warning(from: Vector2, direction: Vector2, reach: float, life: float) -> void:
-	beam(from, from + direction * reach, 0.115, Color("#e47d60"), life, 0.18)
+	# Telegraph remains exactly the original warning dimensions and duration.
+	var fx := effect(from+direction*reach*0.5,0.115,Color("#e47d60"),life,Vector3(0.18,0.18,reach),"block")
+	fx.rotation.y = atan2(direction.x,direction.y)
 
 func effect(at: Vector2, height: float, color: Color, life: float, size: Vector3, kind: String) -> MeshInstance3D:
 	var fx := effects[effect_index]
@@ -1149,6 +1167,7 @@ func effect(at: Vector2, height: float, color: Color, life: float, size: Vector3
 	fx.life = life
 	fx.total = life
 	fx.size = size
+	fx.ground = false
 	fx.node.mesh = art.shape(kind)
 	fx.node.material_override = art.material(color, true)
 	fx.node.position = Vector3(at.x, height, at.y)

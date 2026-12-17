@@ -30,7 +30,7 @@ func run() -> void:
 	check(game.hero.imported_anim != null and game.hero.move_anim == "Run", "Player model and run animation imported")
 	for id in Catalog.ENEMY_ORDER:
 		var actor = game.enemies.filter(func(enemy): return enemy.kind == id)[0]
-		check(actor.imported_anim != null and actor.attack_anim == "Attack", "Imported attack animation for " + id)
+		check(actor.imported_anim != null and actor.attack_anim.to_lower() == "attack", "Imported attack animation for " + id)
 	check(not game.arena.line_clear(Vector2(-9, 7), Vector2(-6, 7)), "Partition blocks attacks")
 	check(game.arena.line_clear(Vector2(-9, 0), Vector2(-6, 0)), "Doorway permits attacks")
 	check(is_equal_approx(game.arena.move(Vector2(-8.4, 6), Vector2(0.7, 0), 0.44).x, -8.4), "Partition stops movement")

@@ -18,6 +18,7 @@ const median=xs=>{const x=[...xs].sort((a,b)=>a-b);return (x[Math.floor((x.lengt
    assert.equal(await p.evaluate(()=>window.__M01.version),mode==="m02"?versions.baseline:versions.candidate);
    const box=await p.locator("canvas").boundingBox(),s=Math.min(box.width/1152,box.height/648);
    const tap=(x,y)=>p.touchscreen.tap(box.x+(box.width-1152*s)/2+x*s,box.y+(box.height-648*s)/2+y*s);
+   if(process.env.POPO_PERF_QUALITY==="low"){await tap(950,43);await wait(()=>window.__M01.quality===false);}
    if(mode==="linked"){
     await tap(824,42);await wait(()=>window.__M01.gem_open);
     await tap(105,490);await wait(()=>window.__M01.gems[0].supports[0]==="split");
@@ -32,7 +33,8 @@ const median=xs=>{const x=[...xs].sort((a,b)=>a-b);return (x[Math.floor((x.lengt
    const st=await p.evaluate(()=>window.__M01);
    const samples=st.samples.slice(-6);
    assert.deepEqual(errors,[]);
-   console.log("PAIR",JSON.stringify({n,mode,median:median(samples),samples,draws:st.draws,events:st.events,gem:st.gem_diagnostics}));
+   if(process.env.POPO_PERF_QUALITY==="low" && mode==="m03")assert.ok(Math.abs(st.render_scale-(n>=50?0.70:n>=25?0.78:0.86))<0.001);
+   console.log("PAIR",JSON.stringify({n,mode,render_scale:st.render_scale??null,median:median(samples),samples,draws:st.draws,events:st.events,gem:st.gem_diagnostics}));
    await ctx.close();
   }
  }

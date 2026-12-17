@@ -9,7 +9,7 @@ const url=process.env.POPO_WEB_URL||'http://127.0.0.1:8774/';
  await p.goto(url+'?probe=1',{waitUntil:'domcontentloaded'});
  const state=()=>p.evaluate(()=>window.__M01), wait=(f,a)=>p.waitForFunction(f,a,{timeout:90000});
  await wait(()=>window.__M01?.outcome==='ready');
- assert.equal((await state()).version,'0.8.0');assert.equal((await state()).gem_icons,70);
+ assert.equal((await state()).version,process.env.POPO_WEB_VERSION||'0.8.0');assert.equal((await state()).gem_icons,70);
  const box=await p.locator('canvas').boundingBox(),s=Math.min(box.width/1152,box.height/648);
  const xy=(x,y)=>[box.x+(box.width-1152*s)/2+x*s,box.y+(box.height-648*s)/2+y*s];
  const tap=(x,y)=>p.touchscreen.tap(...xy(x,y));
@@ -42,7 +42,8 @@ const url=process.env.POPO_WEB_URL||'http://127.0.0.1:8774/';
  console.log('M08 summon',JSON.stringify({deployments:trial.deployments,diagnostics:trial.gem_diagnostics,total:trial.training.total}));
  if(process.env.POPO_PERF==='1'){
   for(const n of [25,50,100]){
-   await tap(1070,42);await tap(({25:884,50:975,100:1070})[n],138);await wait(i=>window.__M01.mode===i,n);
+   // The lab menu remains open after restarting in stress mode.
+   if(n===25)await tap(1070,42);await tap(({25:884,50:975,100:1070})[n],138);await wait(i=>window.__M01.mode===i,n);
    const end=Date.now()+12000;
    while(Date.now()<end){await tap(974,571);await tap(963,486);await p.waitForTimeout(1100);}
    await wait(()=>window.__M01.samples.length>=6);

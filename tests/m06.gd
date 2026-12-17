@@ -78,7 +78,7 @@ func run() -> void:
 	var archer := foe("bone_archer",Vector2(4,0))
 	game.enemy_ai.decide(archer)
 	check(archer.windup>0.65 and game.enemy_ai.diagnostics.has("archer_warning"),"Archer telegraphs")
-	check(game.art.meshes.has("archer_bow"),"Archer has batched original bow")
+	check(game.art.model_cache.has("res://assets/m081/crossbow.glb"),"Archer has actual licensed crossbow")
 	attack(archer)
 	check(game.combat.projectile_count()==1,"Archer launches physical arrow using bolt pool")
 	var before: float = game.hero.health
@@ -108,9 +108,9 @@ func run() -> void:
 	check(guard.steering.x<0,"Guard moves between fragile ally and player")
 	fixture()
 	var beast := foe("grave_beast",Vector2(2,0))
-	check(beast.render_meshes.size()<=6 and game.art.meshes.has("venom_body"),"Poison beast batches body and leg geometry")
+	check(beast.render_meshes.size()<=6 and beast.imported_anim != null and beast.form.get_child(0).scene_file_path=="res://assets/m081/grave_beast.glb","Poison beast uses downloaded animated model")
 	var beast_copy := foe("grave_beast",Vector2(5,3))
-	check(beast_copy.render_meshes.size()==beast.render_meshes.size() and game.art.meshes.has("venom_leg_left"),"Poison beast reuses shared meshes")
+	check(beast_copy.render_meshes.size()==beast.render_meshes.size() and beast_copy.render_meshes[0].mesh == beast.render_meshes[0].mesh,"Poison beast reuses shared imported meshes")
 	before=game.hero.health
 	attack(beast)
 	check(game.hero.health<before and game.hero.conditions.has(&"poison"),"Beast bite applies poison")

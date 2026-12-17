@@ -71,6 +71,7 @@ var difficulty_choice := 0
 var mixed_stress := false
 var mixed_choice := false
 var test_enemy := 0
+var visual_index := 0
 var test_affix := -1
 var test_affix_two := -1
 var test_live := false
@@ -415,7 +416,15 @@ func apply_gems() -> void:
 func set_quality(high: bool) -> void:
 	combat.high_quality = high
 	art.high_quality(high and layout == null)
-	get_viewport().scaling_3d_scale = 1.0 if high else 0.70
+	refresh_render_scale()
+
+func refresh_render_scale() -> void:
+	# Low quality keeps improved clarity for ordinary exploration; dense crowds
+	# use the previous low-resolution floor rather than dropping skill effects.
+	var crowd := maxi(living,stress_size)
+	var scale := 1.0 if combat.high_quality else 0.70 if crowd>=50 else 0.78 if crowd>=25 else 0.86
+	if not is_equal_approx(get_viewport().scaling_3d_scale,scale):
+		get_viewport().scaling_3d_scale = scale
 
 func on_hit(target: Actor, amount: float, event: Dictionary) -> void:
 	if target != hero:
@@ -537,6 +546,7 @@ func finish(result: String) -> void:
 func _process(delta: float) -> void:
 	if hero == null:
 		return
+	refresh_render_scale()
 	update_camera(delta)
 	var mouse_direction := hud.cursor_direction(hero.pos, camera)
 	aim_marker.visible = hud.mouse_mode and outcome.is_empty() and not mouse_direction.is_zero_approx()
@@ -615,6 +625,17 @@ func update_camera(delta: float) -> void:
 func training_action(action: StringName, index: int) -> void:
 	if training == null or not outcome.is_empty():
 		return
+	if action == &"visual_select" or action == &"visual_cast":
+		if action == &"visual_select":
+			visual_index = posmod(visual_index+index,Gems.ACTIVE.size())
+		else:
+			var id: String = Gems.ACTIVE[visual_index]
+			hero.refill()
+			combat.cooldowns[id]=0.0
+			combat.cast(id,hero.facing,false)
+		refresh_hud()
+		publish_probe()
+		return
 	if action == &"enemy_kind":
 		test_enemy = posmod(test_enemy+index,Catalog.ENEMY_ORDER.size())
 	elif action == &"enemy_affix":
@@ -692,6 +713,8 @@ func refresh_hud() -> void:
 		hud.training_view["enemy_selected"] = selected_affixes()
 		hud.training_view["enemy_live"] = test_live
 		hud.training_view["enemy_ai"] = enemy_ai.diagnostics
+		hud.training_view["visual_id"] = Gems.ACTIVE[visual_index]
+		hud.training_view["visual_index"] = visual_index
 	hud.player_conditions = hero.conditions.duplicate()
 	hud.enemy_conditions = focused_enemy.conditions.duplicate() if is_instance_valid(focused_enemy) and focused_enemy.alive else {}
 	hud.focus_name = EnemyRules.label(focused_enemy.kind,focused_enemy.affixes,focused_enemy.ward_element) if is_instance_valid(focused_enemy) and focused_enemy.alive and focused_enemy.kind in Catalog.ENEMIES else ""
@@ -713,6 +736,7 @@ func publish_probe() -> void:
 		"pending_loot":gear.pending,"owned_gems":gear.unlocked,"ember_wallet":gear.ember_total,"floor_filter":gear.floor_filter,
 		"bag_tab":hud.gear_panel.tab,"bag_sort":hud.gear_panel.sort_mode,"bag_filter":hud.gear_panel.rarity_filter,
 		"gem_feedback":hud.gem_feedback,"loot_icons":hud.gear_panel.icons.size(),"loot_labels":field.labels.size()})
+	state["render_scale"] = get_viewport().scaling_3d_scale
 	state["dungeon"] = map_snapshot()
 	state["map_open"] = hud.map_open
 	state["map_seed"] = hud.map_seed

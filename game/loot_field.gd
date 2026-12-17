@@ -12,7 +12,10 @@ const HEAL := Color("#9fdf9b")
 const EMBER := Color("#fbc57d")
 
 var stage
-var bodies: Array[MeshInstance3D] = []
+var bodies: Array[Sprite3D] = []
+var art_icons := {}
+const Visual = preload("res://game/visual_fx.gd")
+var visual := Visual.new()
 var beams: Array[MeshInstance3D] = []
 var labels: Array[Dictionary] = []
 var timer := 0.0
@@ -21,13 +24,20 @@ var clock := 0.0
 func prepare(parent: Node3D, art) -> void:
 	stage = art
 	for i in BODY_LIMIT:
-		bodies.append(stage.piece(parent, Vector3.ZERO, Vector3.ONE, EMBER, "spire", true))
+		var glyph := Sprite3D.new()
+		glyph.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		glyph.shaded=false
+		glyph.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(glyph)
+		bodies.append(glyph)
 	for i in BEAM_LIMIT:
 		beams.append(stage.piece(parent, Vector3.ZERO, Vector3.ONE, EMBER, "spire", true))
 	reset()
 
 func reset() -> void:
-	for mesh in bodies + beams:
+	for mesh in bodies:
+		mesh.hide()
+	for mesh in beams:
 		mesh.hide()
 	labels.clear()
 	timer = 0.0
@@ -81,12 +91,16 @@ func update(entries: Array[Dictionary], hero: Vector2, camera: Camera3D, filter:
 		var model := bodies[slot]
 		var rarity := rank(offer) if not offer.is_empty() else -1
 		var color := tint(offer) if rarity >= 0 else HEAL if entry.kind == "heal" else EMBER
-		var shape := String(Data.BASES[offer.item.base].slot) if offer.get("kind") == "gear" else ""
-		model.mesh = stage.shape("block" if shape in ["weapon","body"] else "disc" if shape in ["offhand","ring"] else "spire")
-		model.material_override = stage.material(color, true)
+		var icon_id := icon(offer) if rarity>=0 else ("symbol_01" if entry.kind=="heal" else "star_04")
+		if not art_icons.has(icon_id):
+			var path := "res://assets/loot/icons/"+icon_id+".svg"
+			if not ResourceLoader.exists(path):
+				path="res://assets/gems/icons/"+icon_id+".svg"
+			art_icons[icon_id]=load(path) if ResourceLoader.exists(path) else visual.texture(icon_id)
+		model.texture = art_icons[icon_id]
+		model.pixel_size = (0.64 if rarity>=0 else 0.44)/float(model.texture.get_width())
+		model.modulate = Color(color,0.97)
 		model.position = at + Vector3.UP * sin(clock * 4.2 + slot) * 0.1
-		model.scale = Vector3(0.27,0.72,0.22) if shape == "weapon" else Vector3(0.55,0.42,0.48) if rarity >= 0 else Vector3(0.25,0.40,0.25)
-		model.rotation.y = clock * 2.1
 		model.show()
 		slot += 1
 		var flash: bool = rarity == 1 and entry.age < 0.65
@@ -95,10 +109,10 @@ func update(entries: Array[Dictionary], hero: Vector2, camera: Camera3D, filter:
 			beam_count += 1
 			var height := 2.75 if rarity == 3 else 1.65 if rarity == 2 else 0.8
 			var width := 0.23 if rarity == 3 else 0.14
-			beam.mesh = stage.shape("disc" if rarity == 3 else "spire")
-			beam.material_override = stage.material(color, true)
+			beam.mesh = visual.quad
+			beam.material_override = visual.material("trace_01",Color(color,0.73))
 			beam.position = Vector3(at.x, height * 0.5 + 0.16, at.z)
-			beam.scale = Vector3(width, height, width)
+			beam.scale = Vector3(width*3.5, height, 1.0)
 			beam.show()
 		if rarity >= filter and rarity >= 0:
 			var point := camera.unproject_position(at + Vector3.UP * 0.65)

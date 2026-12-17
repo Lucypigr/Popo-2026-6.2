@@ -50,7 +50,7 @@ func construct(plan: Map, art) -> void:
 	for chunk in chunks:
 		batch(chunks[chunk],floors[chunk],floor_tint)
 		batch_floor(chunks[chunk],floors[chunk])
-		batch(chunks[chunk],walls[chunk],Color("#77645e") if layout.theme!=2 else Color("#57675f"))
+		batch_edges(chunks[chunk],walls[chunk])
 	for prop in layout.props:
 		var parent: Node3D = chunk_for(prop.point)
 		var at: Vector2 = prop.point
@@ -59,7 +59,8 @@ func construct(plan: Map, art) -> void:
 		if model in ["floor_stone","floor_cave"]:
 			continue # rendered for the whole room by the shared tile batch
 		if model in ["coffin","gravestone","altar","crystal","stalagmite"]:
-			node = original(parent,model,at)
+			node = stage.imported_prop(parent,"res://assets/m081/"+model+".glb",Vector3(at.x,0,at.y),1.05 if prop.solid else 1.35,1.55)
+			resources[model] = load("res://assets/m081/"+model+".glb")
 		else:
 			node = imported(parent,model,at,0.99 if prop.solid else 2.3)
 		if model in ["chest","altar"] and layout.rooms[prop.room].type in [4,5] and at.distance_to(Map.world(layout.rooms[prop.room].center))<3:
@@ -72,8 +73,15 @@ func construct(plan: Map, art) -> void:
 		var parent := chunk_for(p)
 		var edge := Map.world(room.rect.position+Vector2i(1,1))
 		var pair: Array = [["candle","barrel"],["shrine_column","stairs"],["rock","cave_wall"]][layout.theme]
-		imported(parent,pair[0],edge,0.68)
-		imported(parent,pair[1],Map.world(room.rect.end-Vector2i(2,2)),0.72)
+		if layout.theme==2:
+			stage.imported_prop(parent,"res://assets/m081/rock.glb",Vector3(edge.x,0,edge.y),0.68,0.72)
+		else:
+			imported(parent,pair[0],edge,0.68)
+		if layout.theme==2:
+			var corner := Map.world(room.rect.end-Vector2i(2,2))
+			stage.imported_prop(parent,"res://assets/m081/cave_column.glb",Vector3(corner.x,0,corner.y),0.72,1.3)
+		else:
+			imported(parent,pair[1],Map.world(room.rect.end-Vector2i(2,2)),0.72)
 		if room.seal:
 			imported(parent,"key",p,0.55)
 		if layout.theme==2 and room.type==6:
@@ -86,7 +94,7 @@ func construct(plan: Map, art) -> void:
 	add_child(barrier)
 	for tile in layout.gate:
 		var p := Map.world(tile)
-		stage.piece(barrier,Vector3(p.x,0.65,p.y),Vector3(Map.TILE,1.3,Map.TILE),Color("#a76a46"),"block",true)
+		stage.imported_prop(barrier,"res://assets/m081/crypt_door.glb",Vector3(p.x,0,p.y),Map.TILE,1.3)
 	update_visibility(Map.world(layout.rooms[0].center))
 
 func chunk_for(point: Vector2) -> Node3D:
@@ -170,31 +178,14 @@ func imported(parent: Node3D, id: String, point: Vector2, width: float) -> Node3
 	model.position -= Vector3(box.get_center().x,box.position.y,box.get_center().z)*factor
 	return mount
 
-func original(parent: Node3D,id: String,p: Vector2) -> Node3D:
-	var mount := Node3D.new()
-	parent.add_child(mount)
-	mount.position = Vector3(p.x,0,p.y)
-	match id:
-		"coffin":
-			stage.piece(mount,Vector3(0,0.17,0),Vector3(0.85,0.34,1.18),Color("#887873"))
-			stage.piece(mount,Vector3(0,0.39,0),Vector3(0.94,0.13,1.20),Color("#b3a08e"))
-			stage.piece(mount,Vector3(0,0.47,-0.12),Vector3(0.12,0.04,0.58),Color("#56444a"))
-			stage.piece(mount,Vector3(0,0.47,-0.22),Vector3(0.40,0.04,0.10),Color("#56444a"))
-		"gravestone":
-			stage.piece(mount,Vector3(0,0.11,0),Vector3(0.88,0.22,0.65),Color("#71636a"))
-			stage.piece(mount,Vector3(0,0.61,0),Vector3(0.62,1,0.25),Color("#a49aa0"))
-			stage.piece(mount,Vector3(0,1.08,0),Vector3(0.62,0.31,0.25),Color("#b6a8a6"),"disc")
-		"altar":
-			stage.piece(mount,Vector3(0,0.15,0),Vector3(1.05,0.30,1.05),Color("#8d7667"))
-			stage.piece(mount,Vector3(0,0.55,0),Vector3(0.66,0.68,0.66),Color("#594955"))
-			stage.piece(mount,Vector3(0,0.96,0),Vector3(1,0.15,1),Color("#a68a79"))
-			stage.piece(mount,Vector3(0,1.12,0),Vector3(0.23,0.32,0.23),Color("#f1bd75"),"spire",true)
-		_:
-			for j in 3:
-				var tint := Color("#58a9a0") if id=="crystal" else Color("#766a67")
-				var shard: MeshInstance3D = stage.piece(mount,Vector3((j-1)*0.27,0.52-j*0.08,0),Vector3(0.38,1.05-j*0.16,0.40),tint,"spire",id=="crystal")
-				shard.rotation.z = (j-1)*0.23
-	return mount
+func batch_edges(parent: Node3D,transforms: Array) -> void:
+	var walls: Array = []
+	for t: Transform3D in transforms:
+		var size: Vector3 = t.basis.get_scale()
+		if size.z>size.x:
+			t.basis = Basis(Vector3.UP,PI*0.5).scaled_local(Vector3(size.z,size.y,size.x))
+		walls.append(t)
+	stage.batch_model(parent,"res://assets/m081/low_wall.glb",walls,Color("#b3a7b0") if layout.theme!=2 else Color("#708c80"))
 
 func update_visibility(point: Vector2) -> void:
 	visible_chunks = 0

@@ -1,0 +1,675 @@
+{
+  "sources": {
+    "particles.zip": {
+      "url": "https://opengameart.org/sites/default/files/kenney_particlePack.zip",
+      "sha256": "163b839ba7f62f8a420da93a62beaa80013588d5d6b1eb30841e1a553635ad70",
+      "bytes": 9760286
+    },
+    "graves.zip": {
+      "url": "https://opengameart.org/sites/default/files/kenney_graveyard-kit_5.0.zip",
+      "sha256": "1a93613f2e5675f3310acf49ec9ef13ae7adeb756ac3b205bfb6cc9311a81062",
+      "bytes": 3623408
+    },
+    "effects.zip": {
+      "url": "https://opengameart.org/sites/default/files/blender-volumetric-particles-effects.zip",
+      "sha256": "52fc2d3dca5621d1e2968365226021ded3de2ace43c7f09339405197066b0594",
+      "bytes": 24574812
+    },
+    "spider.blend": {
+      "url": "https://opengameart.org/sites/default/files/spider_1.blend",
+      "sha256": "01e0d50597ba9d4a1d5ebaaa78da89ef6fd79df207f3fa9962b3e4e069b0112b",
+      "bytes": 784128
+    },
+    "cave_stalag1.obj": {
+      "url": "https://opengameart.org/sites/default/files/cave_stalag1.obj",
+      "sha256": "f9eb871d113836cf8a490b6bc0742464eea0cd330f9200714a7dda9cb3ec4f7b",
+      "bytes": 9953
+    },
+    "cave_stalag2.obj": {
+      "url": "https://opengameart.org/sites/default/files/cave_stalag2.obj",
+      "sha256": "88d321cf3501bd3975fcf691f0b8f1657f0d186e7a50826a84d48c4cde57ae49",
+      "bytes": 13157
+    },
+    "cave_pillar1.obj": {
+      "url": "https://opengameart.org/sites/default/files/cave_pillar1.obj",
+      "sha256": "4358fd08bdd35c1fccc461ec1203f3636f508f3b34c4a3312db342c11c4351cd",
+      "bytes": 13041
+    },
+    "texture_15.png": {
+      "url": "https://opengameart.org/sites/default/files/texture_15.png",
+      "sha256": "fbda8a3461067e046d015b658211864d25a70f85ce4ab886233ae709fcfc5915",
+      "bytes": 16936
+    },
+    "crossbow_1handed.gltf": {
+      "url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/crossbow_1handed.gltf",
+      "sha256": "04fb009d03becf748614610ab21c52cf3a68f4cb21fc0b9544309c498f404136",
+      "bytes": 3083
+    },
+    "crossbow_1handed.bin": {
+      "url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/crossbow_1handed.bin",
+      "sha256": "0401a7f6a6264d60d17fee260518715161aac96f7b4e8e541fd562b1815f9a2a",
+      "bytes": 25200
+    },
+    "rogue_texture.png": {
+      "url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/rogue_texture.png",
+      "sha256": "a4032e877c3b91939f5cdbb630349c1998fdbc3211bbd587c111125500fe4cc5",
+      "bytes": 16670
+    }
+  },
+  "particles": {
+    "circle_02.png": {
+      "member": "PNG/circle_02.png",
+      "sha256": "697e6fa5948cc35cc779ae0b22995f5b17f0e02746406d05ec8548921e82ad1b"
+    },
+    "circle_04.png": {
+      "member": "PNG/circle_04.png",
+      "sha256": "bc666371666459a513bedf2824c9fe9b420f2ca05fd1936d318ad2672373e274"
+    },
+    "dirt_02.png": {
+      "member": "PNG/dirt_02.png",
+      "sha256": "64c4d7d7f529e9ce78929ebf5b312b664ac177cfb63b943f5f2fa2b9bffe9452"
+    },
+    "fire_01.png": {
+      "member": "PNG/fire_01.png",
+      "sha256": "35fc73c16895d11e6782aba8d4a9b374cd09fad914429cef12d1f6612a38851b"
+    },
+    "flame_01.png": {
+      "member": "PNG/flame_01.png",
+      "sha256": "dc6b5decd0e7e99900b0493fa1496f80e34d272f5603081634d0e99235ea9d2b"
+    },
+    "flame_05.png": {
+      "member": "PNG/flame_05.png",
+      "sha256": "3c3dcda87c882027e268cc7dbae9aa121eb6af6ef24a51b140a794a7212d183a"
+    },
+    "light_02.png": {
+      "member": "PNG/light_02.png",
+      "sha256": "9ec3befd7a9fa4ef78d503fbb90a633a52a504eee1d57c5859a93226e09e9ddc"
+    },
+    "magic_02.png": {
+      "member": "PNG/magic_02.png",
+      "sha256": "5aa9465da6c2ca15620e4f1f8f94cf141feb02b8274689d6ae36796484339ae5"
+    },
+    "magic_03.png": {
+      "member": "PNG/magic_03.png",
+      "sha256": "d6d41342a586c223c057d0f4000725e639787d31d8ec9ec72c58948b58177c75"
+    },
+    "magic_04.png": {
+      "member": "PNG/magic_04.png",
+      "sha256": "db52cb9014be1bb580eaca82ae17e7e01fa28ee29c7325d68274d98152f02baa"
+    },
+    "scorch_02.png": {
+      "member": "PNG/scorch_02.png",
+      "sha256": "7c2422ab6a6e2ea940b8feec702058ee6500d8fb881461323d20677700c42ab0"
+    },
+    "slash_01.png": {
+      "member": "PNG/slash_01.png",
+      "sha256": "09d9e92bafef8d20d08f58b181bc3daebbe0396afd90cee3e5c7b1a4dff23e49"
+    },
+    "slash_02.png": {
+      "member": "PNG/slash_02.png",
+      "sha256": "4c226fe5bcc428ad8859f49832c1a933e31450dc0bafca8ab33610d15d3ea876"
+    },
+    "slash_03.png": {
+      "member": "PNG/slash_03.png",
+      "sha256": "4769866a5afc40b61835c4b9f8ee910b2560893a506802a57d35286a03b66a9f"
+    },
+    "slash_04.png": {
+      "member": "PNG/slash_04.png",
+      "sha256": "74a2c6f8c91a237287ceca611d6710c88f226ed1a6784bae7aaa34eddcee721b"
+    },
+    "smoke_04.png": {
+      "member": "PNG/smoke_04.png",
+      "sha256": "5a529ca033f2ea99f49cead4cb6618acf534d19d4472ca34e879776bd18c9cd3"
+    },
+    "smoke_08.png": {
+      "member": "PNG/smoke_08.png",
+      "sha256": "92626d94181ca1cc46cf14530367d1795c75a2b147cdd2ef640c6724c4eb6319"
+    },
+    "spark_03.png": {
+      "member": "PNG/spark_03.png",
+      "sha256": "89c6159f0a532c3d2409e20e36f9885435ceaa42817da40f5f37112527ffd869"
+    },
+    "spark_05.png": {
+      "member": "PNG/spark_05.png",
+      "sha256": "173bcf3e75969a08d8db3e64ec4f5e78ffe11fee156186e30076baea649f673d"
+    },
+    "spark_06.png": {
+      "member": "PNG/spark_06.png",
+      "sha256": "b615e988e12bbff49ad061c59d8d08f976fab9f72ceac0224b67b4558e336857"
+    },
+    "star_04.png": {
+      "member": "PNG/star_04.png",
+      "sha256": "4c8429d19fb97165a3702ac7ff7e7b41d292c8fb9956d674db7028243d86c8f3"
+    },
+    "symbol_01.png": {
+      "member": "PNG/symbol_01.png",
+      "sha256": "97c8874aba170cd014c8a58067c4f49bbb941151180e20c1dbcd2c889b3e2e13"
+    },
+    "symbol_02.png": {
+      "member": "PNG/symbol_02.png",
+      "sha256": "1775280fa2bb713e08f528d6460a9708c39e821fd5ec8c89f22c694f4ce93fbe"
+    },
+    "trace_01.png": {
+      "member": "PNG/trace_01.png",
+      "sha256": "fb5857094cacdfaed6886ab48f545a13a64d6fe646030b124b2e334705d7f408"
+    },
+    "trace_03.png": {
+      "member": "PNG/trace_03.png",
+      "sha256": "1226d3973ec9c785a40e89bedc5abc282edc2bb403f756c1a60ef3c694687cf5"
+    },
+    "trace_05.png": {
+      "member": "PNG/trace_05.png",
+      "sha256": "89ec5d9a02676f5fe83f398a1b869c15e91dc65bef01d2c5f7c67b59bd2a9d8b"
+    },
+    "twirl_01.png": {
+      "member": "PNG/twirl_01.png",
+      "sha256": "18137131f93a9f97dbe9ba6f405a6c89236759875635c97be8c4859617a6a5f7"
+    },
+    "twirl_02.png": {
+      "member": "PNG/twirl_02.png",
+      "sha256": "e74be64a75891e88188f4f8e3726835d796837972ab0571d7de88086d7df8ac0"
+    }
+  },
+  "graveyard": {
+    "altar.glb": {
+      "member": "Models/GLB format/altar-stone.glb",
+      "sha256": "6cdcdc19c2d979fc0fafa073bc31db9a45ddc76390bfef366f23e92768d7dde9"
+    },
+    "brazier.glb": {
+      "member": "Models/GLB format/fire-basket.glb",
+      "sha256": "f72e5a3f69711b30055219961d16824fe6d1ac5a8240d456d7f1a1a2cb7d5433"
+    },
+    "coffin.glb": {
+      "member": "Models/GLB format/coffin.glb",
+      "sha256": "e372964ef6d9d623f6ea5dacd9b4d68eda417706b4246a9b62a38106adf2defd"
+    },
+    "crypt_door.glb": {
+      "member": "Models/GLB format/crypt-door.glb",
+      "sha256": "41a62fcf6fdf3e1b45ffb03df6bfe6613ca9299c29295c6fdde907e9394c23bf"
+    },
+    "gravestone.glb": {
+      "member": "Models/GLB format/gravestone-decorative.glb",
+      "sha256": "3011f6c20c7a3a26b2a9968ceabdede5a36374683817c84dff4ec334b4fe9708"
+    },
+    "lantern.glb": {
+      "member": "Models/GLB format/lantern-glass.glb",
+      "sha256": "7abd3637f191da06255cc9215c7801e7f4a4ed7a88dcce0f63dbc2bff1e6f5e5"
+    },
+    "low_wall.glb": {
+      "member": "Models/GLB format/stone-wall.glb",
+      "sha256": "f6276d585e0ae3603d005e5a80d8d2ac6af3da5f357df520d21de0df62837f59"
+    },
+    "obelisk.glb": {
+      "member": "Models/GLB format/pillar-obelisk.glb",
+      "sha256": "f7a9d985522d8bb1eef765ce2b841588b43c8607b32c87056945696a172b3bf1"
+    },
+    "practice_target.glb": {
+      "member": "Models/GLB format/character-skeleton.glb",
+      "sha256": "72f20c53c63114888d91fdd8a01c4165a116d416dcee8fab03ef9b2450eac68b"
+    },
+    "rock.glb": {
+      "member": "Models/GLB format/rocks.glb",
+      "sha256": "e574e8dd7e71a8673765b4385c1fbef3af05940bdf6b6df7690225509a6d394b"
+    },
+    "shrine.glb": {
+      "member": "Models/GLB format/pillar-large.glb",
+      "sha256": "971b13ead8b9c45b3ee4e664ae0fbca3e78a95bdbd373596a13b8a9970de36a4"
+    },
+    "trap_base.glb": {
+      "member": "Models/GLB format/grave-border.glb",
+      "sha256": "ab330ef153b3616967346cc4db3df942bd54661e538dcb938fb0e80b3077250a"
+    },
+    "urn.glb": {
+      "member": "Models/GLB format/urn-round.glb",
+      "sha256": "9a80d295c1c2124435eea72166fc16d7a4fe54e538950aa320dfb63a704b5e37"
+    },
+    "ward.glb": {
+      "member": "Models/GLB format/gravestone-cross-large.glb",
+      "sha256": "40aeef854bff86847cd320dc344724517d4e2a66898d5208668f6da92d1f540c"
+    },
+    "grave_colormap.png": {
+      "member": "Models/GLB format/Textures/colormap.png",
+      "sha256": "a94b4dc4f77a4b8aec96bde94f63912a1ce12aa98eec2c1e9a37c89e20a5f091"
+    },
+    "graveyard-LICENSE.txt": {
+      "member": "License.txt",
+      "sha256": "a48e274258386c6bcb5302f17eaab40304cd805cc68be2754e2452179418c70e"
+    }
+  },
+  "flipbooks": {
+    "impact_fire.png": [
+      {
+        "member": "effect-images/explosion/fire/0004.png",
+        "sha256": "af72191a8b7a5a4b239ce6e557ca41ab1b6f378c28070aff25867b7c90b22d30"
+      },
+      {
+        "member": "effect-images/explosion/fire/0007.png",
+        "sha256": "7a6a01519f7644096298d3f01b6c915035dee87f4c3881a86c38a7e80133cddd"
+      },
+      {
+        "member": "effect-images/explosion/fire/0011.png",
+        "sha256": "a634ec7c3c072ee78956dcc8e54582ca86dbe11bcef1baf32846020168de8f8b"
+      },
+      {
+        "member": "effect-images/explosion/fire/0014.png",
+        "sha256": "ad73690bc07fd237783a75802f37ed1e6a2762c174745bd4fe8d2b417b2817cb"
+      },
+      {
+        "member": "effect-images/explosion/fire/0017.png",
+        "sha256": "a10ad22d9799d2a9451dbd999d8c650dfdbc3b14e07e44af1d937d930224b841"
+      },
+      {
+        "member": "effect-images/explosion/fire/0020.png",
+        "sha256": "70e9d7290763a3d79d49b0d9a96d96c1f42eba6d5033906c7aa82c961bdf0a1a"
+      },
+      {
+        "member": "effect-images/explosion/fire/0024.png",
+        "sha256": "44a48bd02d1437736165796b2f1d504114d99816951cf522bda63a9a1200ae23"
+      },
+      {
+        "member": "effect-images/explosion/fire/0027.png",
+        "sha256": "21e10efa4bace01a2c958d676e026900892ef18dcbe156b3fc7c72c5e00ab941"
+      }
+    ],
+    "impact_ice.png": [
+      {
+        "member": "effect-images/explosion/blueish_flame/0004.png",
+        "sha256": "60d4cfecaae368a09e8fb6d9605a54cebcf465dd47827a800f42a1bb1d8f1c73"
+      },
+      {
+        "member": "effect-images/explosion/blueish_flame/0007.png",
+        "sha256": "6c708a0ee348db61756ce3586a9a113356ab8fd4aee238d172c3fc9839729583"
+      },
+      {
+        "member": "effect-images/explosion/blueish_flame/0011.png",
+        "sha256": "3e49f58cff0c6e1b51591a27489c2357a0b98aa0ac4cb19a5a98e75421c6914b"
+      },
+      {
+        "member": "effect-images/explosion/blueish_flame/0014.png",
+        "sha256": "74d99fba4384c1ac7e82821bd7e783e1a8889c2be3d6c0ec0680eb4867990e3b"
+      },
+      {
+        "member": "effect-images/explosion/blueish_flame/0017.png",
+        "sha256": "62cf487260908166a2e595b56de579dfd5e59f2bd8cfc0b8f79ea9f68f0ae1fe"
+      },
+      {
+        "member": "effect-images/explosion/blueish_flame/0020.png",
+        "sha256": "95adc2b9a6b4406b3db8a6e2b46c797d23f9e92ba6f501b4062b214fe9eb9d3c"
+      },
+      {
+        "member": "effect-images/explosion/blueish_flame/0024.png",
+        "sha256": "9b4184a77e9871b6eac9521330b8aebeb9fafe7387b1651b4d510e690a2a78c2"
+      },
+      {
+        "member": "effect-images/explosion/blueish_flame/0027.png",
+        "sha256": "2115fa75a0c67a9251a7346759c7874359a06945983c647c181daaeb72b1cf8d"
+      }
+    ],
+    "poison_cloud.png": [
+      {
+        "member": "effect-images/flat_effect/blueish_smoke/0004.png",
+        "sha256": "d350c5a877d2e6364ec15a8ae6c5456b72e2164c02aa95d22e3a4a523ef71fe8"
+      },
+      {
+        "member": "effect-images/flat_effect/blueish_smoke/0007.png",
+        "sha256": "f70490f1cf4125b8887b6b354382804699864bfbd9fd8d3df4431a08c59b56e8"
+      },
+      {
+        "member": "effect-images/flat_effect/blueish_smoke/0011.png",
+        "sha256": "f58bbe9ad03e0a6a4303fb0a6f10b0a27674b534c489a15e1a0022893c9cb9e4"
+      },
+      {
+        "member": "effect-images/flat_effect/blueish_smoke/0014.png",
+        "sha256": "d0c25dc79491675de16fb3079b0bd24ce8ba4d6a43a5bb0fe2083e7dc71248fc"
+      },
+      {
+        "member": "effect-images/flat_effect/blueish_smoke/0017.png",
+        "sha256": "1f410726b468592661283adc050e1b4112576906278d720a13a18135d2604084"
+      },
+      {
+        "member": "effect-images/flat_effect/blueish_smoke/0020.png",
+        "sha256": "ec48438690dbce7a5f11945b09b74fb0726302520e0d37817f030b9dc681fbb9"
+      },
+      {
+        "member": "effect-images/flat_effect/blueish_smoke/0024.png",
+        "sha256": "50df26405ba5edc8be9f3344f7e1572465f296edf732b6712a06b3001dd49d9f"
+      },
+      {
+        "member": "effect-images/flat_effect/blueish_smoke/0027.png",
+        "sha256": "9c0a95ae3329b16df34e2331eb9829b45f8d445d0cf3e05f4d2876eff1cd5273"
+      }
+    ],
+    "flame_column.png": [
+      {
+        "member": "effect-images/flame/fire+smoke/0004.png",
+        "sha256": "17fc350e5e7f0d36031b5eaf0cbe6c315d4d0b8750f92ba1f03d3190f6f56a76"
+      },
+      {
+        "member": "effect-images/flame/fire+smoke/0007.png",
+        "sha256": "a7ca08fd9ffba6f8758581609a4a5c22a7e1fe8cbf0c44069447f6d3dd421b53"
+      },
+      {
+        "member": "effect-images/flame/fire+smoke/0011.png",
+        "sha256": "c4f509c00beed857fc732f20ccc8db3cfee001a69ebdabd9856c9376e98c185b"
+      },
+      {
+        "member": "effect-images/flame/fire+smoke/0014.png",
+        "sha256": "5ef63ca28a3583be9f77fe9537f93d8f491e2a933dc4ddd119145f59879ccfe0"
+      },
+      {
+        "member": "effect-images/flame/fire+smoke/0017.png",
+        "sha256": "c2dd26a26fe8d08d27e1d066f4e323b4789ac671f45f332dea5dd450100e0179"
+      },
+      {
+        "member": "effect-images/flame/fire+smoke/0020.png",
+        "sha256": "2ba67779c32318691392a37070d3dc4eb4a0694c179561c441a78bce9cfc60c8"
+      },
+      {
+        "member": "effect-images/flame/fire+smoke/0024.png",
+        "sha256": "09aa2da002ee5fe49b12753a46a7090497d7b0e34f66358aa8af771680dd5726"
+      },
+      {
+        "member": "effect-images/flame/fire+smoke/0027.png",
+        "sha256": "d14e2ff49547ebd709498fcd7d7f79247caa312266a9b44edb78f5d9803b7f01"
+      }
+    ],
+    "magic_ring.png": [
+      {
+        "member": "effect-images/ring/magic/0005.png",
+        "sha256": "46fa513c8ad70ecc4685c7a14b971d39d02e55543f1b2bc1d9f4d58f0fcf7845"
+      },
+      {
+        "member": "effect-images/ring/magic/0010.png",
+        "sha256": "f96ac296745c05b712a582555bfcd335458af5df0ef5c51551cd4cbdeb99a0b0"
+      },
+      {
+        "member": "effect-images/ring/magic/0014.png",
+        "sha256": "e00cdca253899fd5065c6e3a9aa8529dc8317981513e7bb09ea0eac40c0fc910"
+      },
+      {
+        "member": "effect-images/ring/magic/0018.png",
+        "sha256": "e5be5656acae9057c0a0e0f11088a52896e800a49e1acab1d3ecfbb552c1f27f"
+      },
+      {
+        "member": "effect-images/ring/magic/0023.png",
+        "sha256": "9207d87b6dd49f090a7e91219f6ec5f737c706cc4cf24938a9d93c12ca216fe1"
+      },
+      {
+        "member": "effect-images/ring/magic/0027.png",
+        "sha256": "7d003622aaa721536057743a4d426173677b3af96689002333eadf9da3562799"
+      },
+      {
+        "member": "effect-images/ring/magic/0031.png",
+        "sha256": "307a32d299285e29a0bb9a970d0402f16a92f5529353380e51e5cb4871be1d09"
+      },
+      {
+        "member": "effect-images/ring/magic/0036.png",
+        "sha256": "05e8d87cab0e5d783957b4415a7f147466fbabb9140a4fc9afdb31300bb8e67e"
+      }
+    ],
+    "earth_shock.png": [
+      {
+        "member": "effect-images/shockwave/fire+smoke/0003.png",
+        "sha256": "c6c079fd5ada1dccb0b90dfa8018f73e1eeaf505e28a23f874fe3fd1c21a77cb"
+      },
+      {
+        "member": "effect-images/shockwave/fire+smoke/0005.png",
+        "sha256": "f4e8ab475c11c1944400d867cad3fa64a1405f968c4fe7726a6cdf2a7fe1a625"
+      },
+      {
+        "member": "effect-images/shockwave/fire+smoke/0007.png",
+        "sha256": "708af886d974009c417acd58b4d45fcb04195a59af3b2f74d7fe792e6716ce58"
+      },
+      {
+        "member": "effect-images/shockwave/fire+smoke/0009.png",
+        "sha256": "b8b29b2f1c0f18310d4f1903a11cca2497a5c04880bcfd1f145c59c77bd01ded"
+      },
+      {
+        "member": "effect-images/shockwave/fire+smoke/0012.png",
+        "sha256": "83e50aab630bc602b66df06da56d9a7fa275daa9f2b2d7b0e9c10f3d83d25e4d"
+      },
+      {
+        "member": "effect-images/shockwave/fire+smoke/0014.png",
+        "sha256": "acc99a7c6279125759ff7865966876dfd1f10a82b64272561fefab70af3ff3bf"
+      },
+      {
+        "member": "effect-images/shockwave/fire+smoke/0016.png",
+        "sha256": "6eaaa3b10b786d912e4d012a3ab7f2a9e3764d29c76714ae83350370fbd8e165"
+      },
+      {
+        "member": "effect-images/shockwave/fire+smoke/0018.png",
+        "sha256": "f056b35aeb650511ffc9d94dbf8a3ca71d9baa1aebcc4badab7104be071c1907"
+      }
+    ]
+  },
+  "outputs": {
+    "altar.glb": {
+      "sha256": "37ab846de60999b82bef450d65ce7e82eea29f4da613dc45ac79ff793149a99c",
+      "bytes": 17152
+    },
+    "brazier.glb": {
+      "sha256": "03b2de996dbf30110553d2e7ad4c50805b2d9d1acc60f53bbe5545d670f580d4",
+      "bytes": 18732
+    },
+    "cave_colormap.png": {
+      "sha256": "fbda8a3461067e046d015b658211864d25a70f85ce4ab886233ae709fcfc5915",
+      "bytes": 16936
+    },
+    "cave_column.glb": {
+      "sha256": "0fcd317b2c06a8a8b89ea81efd8c0d867bb05154ea5cc69e9e8a18ae7dcb0bff",
+      "bytes": 6688
+    },
+    "circle_02.png": {
+      "sha256": "64e2a3f6a7e87af9f451d73750567c9ff6615f1ae606badaebc54fe938371df7",
+      "bytes": 13033
+    },
+    "circle_04.png": {
+      "sha256": "d8d6e4f9d62efe5cd1672497bfe775c4e1895dfe7056ffad0a77f02fd057a168",
+      "bytes": 15912
+    },
+    "coffin.glb": {
+      "sha256": "39c5e281d9142e777ebb69f60540028ac83648918a0fafbf48552328728dbc16",
+      "bytes": 24684
+    },
+    "crossbow.glb": {
+      "sha256": "eccb46cbcfea56a7d6c1d16e0226035b66dd090e8770c61e054c1433d690c343",
+      "bytes": 26568
+    },
+    "crossbow_texture.png": {
+      "sha256": "a4032e877c3b91939f5cdbb630349c1998fdbc3211bbd587c111125500fe4cc5",
+      "bytes": 16670
+    },
+    "crypt_door.glb": {
+      "sha256": "523dd0113fb2bce756709558b7184b21dce94b35582ad587028048822eca3071",
+      "bytes": 16156
+    },
+    "crystal.glb": {
+      "sha256": "2474ce1933429326132c267f1a8dc557b624edbd77ac2655f6e781007c1fc4f6",
+      "bytes": 23456
+    },
+    "dirt_02.png": {
+      "sha256": "d2a86df41e6bcda4589c9a040ea0cc3c687767c1b3d20ea2805b9161eba9c750",
+      "bytes": 25391
+    },
+    "earth_shock.png": {
+      "sha256": "60ecc01fb312e920612d2aede09a213893082fa8e196a4b9edbbad19f463140f",
+      "bytes": 37893
+    },
+    "fire_01.png": {
+      "sha256": "1114a1222abc37866cb88ee3f0408109b0631c1fe3b04f59ee18e3683dfcb6bb",
+      "bytes": 30175
+    },
+    "flame_01.png": {
+      "sha256": "85b918653c579372ab1232c15c7ab10a0bcd00a4aa7d4af0b9bd5897730b15ff",
+      "bytes": 13348
+    },
+    "flame_05.png": {
+      "sha256": "8a300710f3f05aebbb438682110d5e9161915e68a2da3e616c873bd924c29c8a",
+      "bytes": 4150
+    },
+    "flame_column.png": {
+      "sha256": "e217dd4e77e858b6e9b9c835e1c066108c24fb9a5b7073fca70cbe041750446e",
+      "bytes": 37217
+    },
+    "grave_beast.glb": {
+      "sha256": "7a2d9afc9aa3153b3a5668e5401f4b5ddaf4ea2f5089e89331c0291912d54b1c",
+      "bytes": 239892
+    },
+    "grave_colormap.png": {
+      "sha256": "a94b4dc4f77a4b8aec96bde94f63912a1ce12aa98eec2c1e9a37c89e20a5f091",
+      "bytes": 10965
+    },
+    "gravestone.glb": {
+      "sha256": "c38c8cb9dcac003c0938b5e750815174bfd18db4d887c7aeb0e248a9111b6083",
+      "bytes": 9996
+    },
+    "graveyard-LICENSE.txt": {
+      "sha256": "a48e274258386c6bcb5302f17eaab40304cd805cc68be2754e2452179418c70e",
+      "bytes": 702
+    },
+    "impact_fire.png": {
+      "sha256": "1c7a75b1e8815c4e04cd0249cfd663f6cf98be075db8da83eed4fb3b9bccb7a1",
+      "bytes": 62007
+    },
+    "impact_ice.png": {
+      "sha256": "14073c8e050e1306e639f6473a401892663d74fad111fe490a082b5ff76cee0c",
+      "bytes": 63333
+    },
+    "lantern.glb": {
+      "sha256": "8990caf2110ffbe56fc1f2528690159f7b59ec767dca18cd3409b77b1a9c1a24",
+      "bytes": 18592
+    },
+    "light_02.png": {
+      "sha256": "5df0b47184ba7e3acdcdeb546d614abf52f55bbb831e98302b49a29f3181c4a8",
+      "bytes": 22121
+    },
+    "low_wall.glb": {
+      "sha256": "700def44a8afc6e34c905eb3f96520058eaecc36d5120b0efd6a01d195063bac",
+      "bytes": 6936
+    },
+    "magic_02.png": {
+      "sha256": "413dd5a008ac2205425298327119d1f132244ecc3c4cd433e1f2a8c3cf82d221",
+      "bytes": 23860
+    },
+    "magic_03.png": {
+      "sha256": "5858b00ece430443e830612e8f94d51fc831431dbe8c948a1727cfff9c9df897",
+      "bytes": 19124
+    },
+    "magic_04.png": {
+      "sha256": "ab927fe938f9a03604316d70adb501f4512a47cbacfd7e3215cc5c4d760cfec0",
+      "bytes": 12230
+    },
+    "magic_ring.png": {
+      "sha256": "1241830e3c99a1877598126792c813f393566f29083e8efdc6eef4bd12ab5f68",
+      "bytes": 61017
+    },
+    "obelisk.glb": {
+      "sha256": "5ce1a4935ae2df18152821ec214b22a2e66202d30b815c9aae5d037c58e60d12",
+      "bytes": 8544
+    },
+    "poison_cloud.png": {
+      "sha256": "5cec0f0f39bfb86129b80187515cb57a7e4e3a9fd72849d5bca2774c5b6f6740",
+      "bytes": 24995
+    },
+    "practice_target.glb": {
+      "sha256": "b2d12fea9fa800f543f468725411e7ead77554220ec2434ad76493d17c5602ad",
+      "bytes": 202284
+    },
+    "rock.glb": {
+      "sha256": "4a8434e27747c7443a186bc0589f9ec70609997bcbb1accc18c7a1d87747922b",
+      "bytes": 36828
+    },
+    "scorch_02.png": {
+      "sha256": "d555fb7ac464272592f82cc4ef242c99240e1391909c30f9f6d39e4a72adeaf1",
+      "bytes": 22721
+    },
+    "shrine.glb": {
+      "sha256": "8a187924c36d9da84122e727cdd5cdf7c73b543326f09aef052a734b14ce3364",
+      "bytes": 17072
+    },
+    "slash_01.png": {
+      "sha256": "ac8c459e87d0e8b04b3130a1322bea89dc569747702daed73052798575d6a385",
+      "bytes": 6251
+    },
+    "slash_02.png": {
+      "sha256": "d3c9d443b369be4c32d1e5f9a2a3049039993ad81e335cd475b5915df7d8c084",
+      "bytes": 8992
+    },
+    "slash_03.png": {
+      "sha256": "a0082900230ba8b49ec83546824d6d3bdc7b6718817f37449ce28acb27b42ce9",
+      "bytes": 5671
+    },
+    "slash_04.png": {
+      "sha256": "e9d9d2f222bd855cd7c4caefdc2b1499cf2fa9f90e1301bb7c0c9617ea2da16e",
+      "bytes": 5268
+    },
+    "smoke_04.png": {
+      "sha256": "165ca4663514eba25f0565650d882201c3a0e06d6cf93142a8ccf4a0b8c88cbb",
+      "bytes": 23674
+    },
+    "smoke_08.png": {
+      "sha256": "a7b089d5053be1bae6744730795f3adb958c69047e70322ba8465b2f77373471",
+      "bytes": 24089
+    },
+    "spark_03.png": {
+      "sha256": "acc4ec4e63102a93ea7820309c02b4df45c2ac4ba14d2cc5b9c6a7d368338527",
+      "bytes": 21074
+    },
+    "spark_05.png": {
+      "sha256": "fb4229e38b6487c3fe11e6b8ec8974204025a095433360771807d97189eec637",
+      "bytes": 19087
+    },
+    "spark_06.png": {
+      "sha256": "455370ac2d6192b82ebff74d616024457d91a548c6ba47be8e63270476fd7472",
+      "bytes": 16395
+    },
+    "stalagmite.glb": {
+      "sha256": "db05a2e77b1ee1917c44bc3ff653d3f60aafc2559b4f821e504487c4ffc76f4b",
+      "bytes": 5564
+    },
+    "star_04.png": {
+      "sha256": "87da26284c5f2f7d942c460c04d7608521531676709d35babfe5982dd385a9be",
+      "bytes": 7307
+    },
+    "symbol_01.png": {
+      "sha256": "5e00d778a61819f0c792f0f70becdb0f83a809b406724c017c8c3601adee4885",
+      "bytes": 3321
+    },
+    "symbol_02.png": {
+      "sha256": "860c26e5a0761e211ee4f03e1e8aef09255621de504a9b6cbebed4a20f747258",
+      "bytes": 3226
+    },
+    "trace_01.png": {
+      "sha256": "c8cff3990c23c84ed1bf7b34f4470a3f547da57b05546afdf827c2f01959731e",
+      "bytes": 6276
+    },
+    "trace_03.png": {
+      "sha256": "3f6dca0b8b2eba4e3f474aaea555d00c2824cd63bf7625d85421c07fc4b0da5e",
+      "bytes": 9125
+    },
+    "trace_05.png": {
+      "sha256": "e6f5d52a0546401d3b0ae48c4b0c2bc0c0c9bb69925679d428fe24d2c68b5cf6",
+      "bytes": 8712
+    },
+    "trap_base.glb": {
+      "sha256": "4e4bb86951653422a4db15a3df128892666454a940deea5232fd5332859d6430",
+      "bytes": 57336
+    },
+    "twirl_01.png": {
+      "sha256": "2255ac93115126150dcdbbf7e046087cd3af58422e7b1fae0b1b88c0520cf312",
+      "bytes": 13678
+    },
+    "twirl_02.png": {
+      "sha256": "4e2f7a160343f3d8df0c7fece92bcbf9ac8e582a308bfc00301a634cbc93ec99",
+      "bytes": 18260
+    },
+    "urn.glb": {
+      "sha256": "1bce0f0b5f84f23d5102441a145db0c676915c881c8e3519292f29ee40d575f6",
+      "bytes": 23704
+    },
+    "ward.glb": {
+      "sha256": "b5e219e0c92ee6daedf341d4b8806b7ad5108ef6efc84bc1db7bb75d0df6eaa4",
+      "bytes": 18204
+    }
+  }
+}

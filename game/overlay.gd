@@ -65,6 +65,9 @@ const BENCH_BUTTONS := [Rect2(845, 123, 80, 31), Rect2(937, 123, 80, 31), Rect2(
 const RUN_BUTTON := Rect2(845, 163, 264, 32)
 const TEST_BUTTON := Rect2(845, 203, 264, 32)
 const GROUP_BUTTON := Rect2(684,112,112,43)
+const VISUAL_PREV := Rect2(390,188,38,36)
+const VISUAL_CAST := Rect2(434,188,200,36)
+const VISUAL_NEXT := Rect2(640,188,38,36)
 const TRAIN_PANEL := Rect2(25, 103, 349, 286)
 const TRAIN_CONTROLS := [
 	[Rect2(39, 150, 39, 32), &"previous", 0, "<"],
@@ -551,6 +554,13 @@ func interface_press(point: Vector2, mouse: bool) -> bool:
 				training_action.emit(entry[1],entry[2])
 				break
 		return true
+	if not training_view.is_empty() and not lab_open:
+		if VISUAL_PREV.has_point(point) or VISUAL_NEXT.has_point(point):
+			training_action.emit(&"visual_select",-1 if VISUAL_PREV.has_point(point) else 1)
+			return true
+		if VISUAL_CAST.has_point(point):
+			training_action.emit(&"visual_cast",0)
+			return true
 	if not training_view.is_empty() and GROUP_BUTTON.has_point(point):
 		training_action.emit(&"group",0)
 		return true
@@ -868,6 +878,10 @@ func draw_training() -> void:
 				parts.append(Gems.SUPPORT[id].name)
 		var last_label: String = Catalog.SKILLS.get(last,{}).get("label","尚未命中" if last.is_empty() else "異常測試")
 		centered(last_label + (" · " + "／".join(parts) if not parts.is_empty() else ""),Vector2(534,159),14,GOLD)
+	button(VISUAL_PREV,"<",false)
+	button(VISUAL_NEXT,">",false)
+	var preview_id: String = training_view.get("visual_id","soul_ember")
+	button(VISUAL_CAST,"%d/30  %s · 施放" % [int(training_view.get("visual_index",0))+1,Catalog.SKILLS[preview_id].label],false)
 	write("累積傷害 %.0f" % training_view.total, Vector2(40, 338), 15, IVORY)
 	for i in Stats.TYPES.size():
 		var kind: StringName = Stats.TYPES[i]

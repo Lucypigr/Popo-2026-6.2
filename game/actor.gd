@@ -12,6 +12,7 @@ const MODEL_PATHS := {
 	"shield_guard":"res://assets/actors/shield_guard.glb",
 	"bell_mender":"res://assets/actors/bell_mender.glb",
 	"rift_assassin":"res://assets/actors/rift_assassin.glb",
+	"grave_beast":"res://assets/m081/grave_beast.glb",
 }
 
 var spec: Dictionary
@@ -93,6 +94,8 @@ func setup(stage: Node3D, id: String, data: Dictionary, point: Vector2) -> void:
 	if not path.is_empty() and ResourceLoader.exists(path):
 		var model := (load(path) as PackedScene).instantiate() as Node3D
 		form.add_child(model)
+		if id=="grave_beast":
+			model.scale = Vector3.ONE*0.117
 		imported_anim = find_animation(model)
 	if form.get_child_count() == 0:
 		if kind == "grave_beast":
@@ -134,11 +137,8 @@ func recover_resources(delta: float) -> void:
 		shield = minf(stats.read(&"shield"), shield + stats.read(&"shield_regen") * delta)
 
 func build_original(player: bool) -> void:
-	if kind == "training_dummy":
-		art.piece(form, Vector3(0, 0.16, 0), Vector3(1.38, 0.30, 1.38), Color("#47312f"), "disc")
-		art.piece(form, Vector3(0, 0.85, 0), Vector3(0.22, 1.55, 0.26), Color("#80544c"))
-		art.piece(form, Vector3(0, 1.23, 0.05), Vector3(1.26, 0.76, 0.25), Color("#a56747"))
-		art.piece(form, Vector3(0, 1.26, 0.20), Vector3(0.53, 0.53, 0.10), Color("#e9b87f"), "orb")
+	if kind in ["training_dummy","practice_target"]:
+		art.imported_prop(form,"res://assets/m081/practice_target.glb",Vector3.ZERO,1.15,1.65)
 		return
 	var tint: Color = spec.color
 	var dark := tint.darkened(0.45)
@@ -252,7 +252,7 @@ func sync_view(delta: float, moving: bool, animate: bool) -> void:
 		play_clip(idle_anim, true)
 	stride += delta * (14.0 if moving else 3.0)
 	form.position.y = (absf(sin(stride)) * 0.13 if moving else sin(stride) * 0.025) if imported_anim == null else 0.0
-	form.rotation.x = -swish * 0.7
+	form.rotation.x = -swish * 0.7 + (hurt_time*0.23 if hurt_anim.is_empty() else 0.0)
 
 func build_bow() -> void:
 	# Original short bow attached to the Skeleton Rogue hand bone.
@@ -267,12 +267,9 @@ func build_bow() -> void:
 		return
 	root.add_child(attach)
 	attach.bone_idx = bone
-	for i in 5:
-		var angle := -1.05 + i * 0.52
-		var limb: MeshInstance3D = art.piece(attach,Vector3(0.06+cos(angle)*0.29,sin(angle)*0.62,0),Vector3(0.09,0.27,0.09),Color("#a77447"))
-		limb.rotation.z = angle
-	art.piece(attach,Vector3(0.18,0,0),Vector3(0.025,1.03,0.025),Color("#f4dfaf"))
-	batch_parts(attach,"archer_bow")
+	var bow := art.imported_prop(attach,"res://assets/m081/crossbow.glb",Vector3(0.06,-0.10,0.10),0.83,0.72) as Node3D
+	bow.rotation_degrees = Vector3(0,90,0)
+
 
 func find_skeleton(root: Node) -> Skeleton3D:
 	if root is Skeleton3D:

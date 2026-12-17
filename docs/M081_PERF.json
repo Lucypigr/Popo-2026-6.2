@@ -1039,5 +1039,17 @@
         "triggers": 0
       }
     }
-  ]
+  ],
+  "published": {
+    "commit": "e1d8027e2ebd7a57016ed22b8c4d1eb84d97c876",
+    "action_run": 50099227316,
+    "verify_and_deploy": "success",
+    "version_txt_verified": true,
+    "actual_downloaded_export_smoke": "passed",
+    "direct_url_chromium": "ERR_EMPTY_RESPONSE in sandbox; tested actual downloaded official exports",
+    "pck_bytes": 4893268,
+    "wasm_bytes": 39514754,
+    "pck_sha256": "d780a87cf0c0fe5ab6ae4edfd7aab7358ebe9c6429c96478ead9dd17b4edaf17",
+    "wasm_sha256": "fc74679e3b97f76878947fcd4fbe1268cbfa6188182a2e33bbc3f5dc9bfa57d0"
+  }
 }

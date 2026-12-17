@@ -39,6 +39,24 @@ var rarity_filter := 0
 var sort_mode := 0
 var tab := 0
 var selected_gem := ""
+var gem_page := 0
+var gem_category := 0
+var gem_ownership := 0
+var gem_query := ""
+
+func gem_results() -> Array:
+	var all: Array = Gems.ACTIVE + Gems.SUPPORT.keys()
+	var results := []
+	for id in all:
+		if gem_category == 1 and not id in Gems.ACTIVE or gem_category == 2 and id in Gems.ACTIVE:
+			continue
+		if gem_ownership == 1 and not id in gear.unlocked or gem_ownership == 2 and id in gear.unlocked:
+			continue
+		if not gem_query.is_empty() and not (Gems.label(id).contains(gem_query) or id.contains(gem_query.to_lower())):
+			continue
+		results.append(id)
+	return results
+
 var rewards: Array[Dictionary] = []
 var stats: Stats
 var opened := false
@@ -120,10 +138,21 @@ func press(point: Vector2) -> String:
 			change_tab(i)
 			return ""
 	if tab == 1:
-		var ids := Gems.ACTIVE + Gems.SUPPORT.keys()
-		for i in ids.size():
+		var ids := gem_results()
+		if Rect2(510,93,96,42).has_point(point):
+			gem_category = (gem_category+1)%3
+			gem_page = 0
+			return ""
+		if Rect2(610,93,110,42).has_point(point):
+			gem_ownership = (gem_ownership+1)%3
+			gem_page = 0
+			return ""
+		if PREV.has_point(point) or NEXT.has_point(point):
+			gem_page = posmod(gem_page + (1 if NEXT.has_point(point) else -1),maxi(1,ceili(ids.size()/20.0)))
+			return ""
+		for i in mini(20,maxi(0,ids.size()-gem_page*20)):
 			if gem_rect(i).has_point(point):
-				selected_gem = ids[i]
+				selected_gem = ids[gem_page*20+i]
 				break
 		return ""
 	if tab == 3:
@@ -198,15 +227,22 @@ func draw_feedback(hud: Control) -> void:
 		hud.write(feedback, Vector2(754, 605), 16, ALERT if confirm or not gear.save_ok else READY)
 
 func draw_gem_collection(hud: Control) -> void:
-	var ids := Gems.ACTIVE + Gems.SUPPORT.keys()
-	hud.write("收藏 %d / %d" % [gear.unlocked.size(), ids.size()],Vector2(52,132),18,GOLD)
-	for i in ids.size():
-		var id: String = ids[i]
+	var ids := gem_results()
+	gem_page = clampi(gem_page,0,maxi(0,ceili(ids.size()/20.0)-1))
+	hud.write("收藏 %d / %d" % [gear.unlocked.size(), Gems.ACTIVE.size()+Gems.SUPPORT.size()],Vector2(52,132),18,GOLD)
+	hud.button(Rect2(510,93,96,42),["全部","主動","輔助"][gem_category],gem_category!=0)
+	hud.button(Rect2(610,93,110,42),["全部","已解鎖","未解鎖"][gem_ownership],gem_ownership!=0)
+	hud.button(PREV,"‹",false)
+	hud.button(NEXT,"›",false)
+	hud.write("%d / %d" % [gem_page+1,maxi(1,ceili(ids.size()/20.0))],Vector2(480,561),17,GOLD)
+	for i in mini(20,maxi(0,ids.size()-gem_page*20)):
+		var id: String = ids[gem_page*20+i]
 		var rect := gem_rect(i)
-		var owned := gems.owns(id)
+		var owned: bool = id in gear.unlocked
 		var color := READY if owned else MUTED
 		hud.panel(rect,CARD,GOLD if selected_gem == id else EDGE)
-		hud.draw_texture_rect(hud.gem_icons[id],Rect2(rect.position + Vector2(8,12),Vector2(31,31)),false,color)
+		if hud.gem_icons.has(id):
+			hud.draw_texture_rect(hud.gem_icons[id],Rect2(rect.position + Vector2(8,12),Vector2(31,31)),false,color)
 		hud.write(Gems.label(id),rect.position + Vector2(45,26),17,color)
 		hud.write("已解鎖" if owned else "待解鎖",rect.position + Vector2(45,49),13,MUTED)
 	hud.panel(Rect2(754,143,339,397),CARD,EDGE)
@@ -220,7 +256,7 @@ func draw_gem_collection(hud: Control) -> void:
 		var desc: String = Gems.ACTIVE_INFO[Gems.ACTIVE.find(id)] if active else Gems.SUPPORT[id].desc
 		hud.write(desc.substr(0,19),Vector2(773,268),16,IVORY)
 		hud.write(desc.substr(19),Vector2(773,294),16,IVORY)
-		hud.write("可在構築台安裝" if gems.owns(id) else "擊倒敵人後有機會掉落",Vector2(773,343),17,MUTED)
+		hud.write("可在構築台安裝" if id in gear.unlocked else "擊倒敵人後有機會掉落",Vector2(773,343),17,MUTED)
 	hud.write("重複寶石自動回收為 3 餘燼",Vector2(773,492),16,MUTED)
 
 func draw_rewards(hud: Control) -> void:

@@ -1,6 +1,6 @@
 # 餘燼地窖
 
-原創暗黑奇幻 ARPG。《餘燼地窖》是 M01 原型的暫定名稱。v0.7.0 可探索隨機大型地下城，或進入經典三波地窖，打倒敵人並收集裝備、餘燼與治療掉落。
+原創暗黑奇幻 ARPG。《餘燼地窖》是 M01 原型的暫定名稱。v0.8.0 可探索隨機大型地下城，或進入經典三波地窖，打倒敵人並收集裝備、餘燼與治療掉落。
 
 | 平台 | 操作 |
 | --- | --- |
@@ -64,3 +64,7 @@ Godot `tests/m06.gd` 驗證行為、詞綴、掉寶、限制及入口；`tests/m
 起始畫面「探索地下城」或上方「地下城地圖」（PC M 鍵）可選灰燼墓穴／沉鐘聖堂／腐晶深窟及三階難度。新冒險使用新 Seed；固定 Seed 練習可輸入或調整 Seed，不給正式獎勵。大型地圖效能模式使用固定 Seed 並從最大一般敵群房開始，免傷、不掉寶。小地圖點擊展開完整地圖，顯示探索、印記、剩餘敵數、寶箱與出口。到達寶箱／祭壇中心互動；完成三個印記房打開守衛閘門，擊敗守衛後在完整地圖按完成冒險並結算，或繼續探索。
 
 Godot 4.7.2：`godot --headless --script tests/m07.gd`（324 組 Seed、九種主題／難度、獎勵、容量及經典模式）；`godot --headless --script tests/m07_perf.gd`（無渲染固定步數 CPU）。Web：`POPO_WEB_VERSION=0.7.0 node tests/web_dungeon.cjs`（觸控模式）；既有效能比較見 `tests/web_perf_compare.cjs`。正式版本與限制見 HANDOFF.md。
+
+## M08 寶石
+
+戰鬥測試場 → 寶石構築台 → 試玩流派，可循環套用 12 套配置。試玩全 70 顆不寫入正式收藏。正式遊戲透過戰利品解鎖。Godot 4.7.2：`godot --headless --script tests/m08.gd`，CPU 壓力 `tests/m08_perf.gd`；Web：`POPO_WEB_VERSION=0.8.0 node tests/web_m08.cjs`。

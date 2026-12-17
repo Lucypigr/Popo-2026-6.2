@@ -37,6 +37,14 @@ var cast_modifiers: Dictionary = {}
 var gem_builds: Dictionary = {}
 var timed: Array[Dictionary] = []
 const TIMED_LIMIT := 24
+const DEPLOY_LIMITS := {"minion":6,"totem":3,"trap":8}
+var deployed: Array[Dictionary] = []
+var deploy_pool: Dictionary = {}
+var wards: Dictionary = {}
+var retaliation: Dictionary = {}
+var sundered: Dictionary = {}
+var deploy_serial := 0
+
 var gem_diagnostics := {"hits":0,"triggers":0,"mana":0.0}
 var crowded := false
 var gem_hit_fx := 12
@@ -106,6 +114,17 @@ func reset(player: Actor) -> void:
 	cast_modifiers.clear()
 	gem_builds.clear()
 	timed.clear()
+	for row in deployed:
+		release_deploy(row.node)
+	deployed.clear()
+	for target in sundered:
+		if is_instance_valid(target):
+			target.stats.set_modifier(&"m08_sunder",{})
+	sundered.clear()
+	wards.clear()
+	retaliation.clear()
+	hero.stats.set_modifier(&"m08_ward",{})
+	hero.stats.set_modifier(&"m08_shield",{})
 	gem_diagnostics = {"hits":0,"triggers":0,"mana":0.0}
 	for entry in particles:
 		entry.life = 0.0
@@ -178,12 +197,21 @@ func cast_internal(id: String, aim: Vector2, manual: bool, context: Context, dep
 	media.play(StringName(id) if media.clips.has(StringName(id)) else &"cast")
 	element_burst(hero.pos + direction * 0.75, spec.element, spec.color, 0.70)
 	execute_skill(spec, direction, manual, event, available)
-	if event.gem.has("split"):
+	if spec.kind != &"deploy" and event.gem.has("split"):
 		for sign_value in [-1,1]:
 			request_trigger(event,id,direction.rotated(sign_value * 0.23),&"split")
-	if event.gem.has("echo"):
+	if spec.kind != &"deploy" and event.gem.has("echo"):
 		request_trigger(event,id,direction,&"echo",hero.pos)
 
+	if event.gem.has("volley") and spec.kind != &"deploy":
+		for side in [-1,1]:
+			request_trigger(event,id,direction,&"volley",hero.pos+direction.orthogonal()*0.65*side)
+	if event.gem.has("double_slash"):
+		request_trigger(event,id,direction,&"double_slash",hero.pos)
+	if event.gem.has("retaliate"):
+		retaliation = {"event":event,"end":clock+5.0}
+	if event.gem.has("shield_charge"):
+		add_ward(8.0,3.0)
 	cast_started.emit(id, hero, direction)
 	return true
 
@@ -254,9 +282,11 @@ func request_trigger(event: Dictionary, skill: String, direction: Vector2, varia
 	var target_id := int(event.get("target_id", 0))
 	if variant == &"split":
 		target_id = -1 if direction.cross(event.direction) > 0 else -2
+	elif variant == &"volley":
+		target_id = -1 if direction.cross(point-event.origin) > 0 else -2
 	if not context.reserve(hero.get_instance_id(), key, target_id, depth):
 		return false
-	trigger_queue.append({"id":skill,"direction":direction,"context":context,"depth":depth,"variant":variant,"event":event.duplicate(true),"point":point,"due":clock + (0.22 if variant in [&"echo",&"aftershock"] else 0.0)})
+	trigger_queue.append({"id":skill,"direction":direction,"context":context,"depth":depth,"variant":variant,"event":event.duplicate(true),"point":point,"due":clock + (0.22 if variant in [&"echo",&"aftershock",&"double_slash",&"ground_charge"] else 0.0)})
 	return true
 
 func execute_skill(spec: Dictionary, direction: Vector2, manual: bool, event: Dictionary, available: int = -1) -> void:
@@ -268,6 +298,37 @@ func execute_skill(spec: Dictionary, direction: Vector2, manual: bool, event: Di
 			var slot := available if available >= 0 else find_bolt()
 			if slot >= 0:
 				launch(slot,origin,direction,spec.speed,spec.reach,spec.power,spec.color,true,event)
+			if spec.has("fan") and not event.has("derived"):
+				for i in range(1,int(spec.fan)):
+					var sub := find_bolt()
+					if sub < 0:
+						break
+					launch(sub,origin,direction.rotated((i-2.5)*0.23),spec.speed,spec.reach,spec.power,spec.color,true,event)
+		&"dash":
+			var initial := origin
+			for i in ceili(float(spec.reach)/0.32):
+				var step := origin+direction*0.32
+				if not arena.line_clear(origin,step,hero.radius):
+					break
+				origin = step
+			hero.pos = origin
+			event.origin = initial
+			var dash_spec := spec.duplicate()
+			dash_spec.reach = maxf(2.5,initial.distance_to(origin)+1.4)
+			arc(dash_spec,direction,event)
+			beam(initial,origin,0.75,spec.color,0.3,0.55)
+		&"impact":
+			var at: Vector2 = clipped(origin,direction*spec.reach)
+			if timed.size() < TIMED_LIMIT:
+				timed.append({"event":event,"spec":spec,"center":at,"left":1,"next":clock+spec.delay})
+				beam(at+Vector2(-1.4,-1.4),at,2.0,spec.color,spec.delay,0.3)
+		&"ward":
+			add_ward(spec.ward,spec.duration)
+			wards["armor"] = clock+spec.duration
+			hero.stats.set_modifier(&"m08_ward",{&"armor":{"flat":22.0},&"block":{"flat":0.12}})
+			element_burst(hero.pos,&"cold",spec.color,1.8)
+		&"deploy":
+			deploy(spec,event,direction)
 		&"chain":
 			chain(spec,direction,manual,event)
 		&"wave":
@@ -282,9 +343,231 @@ func execute_skill(spec: Dictionary, direction: Vector2, manual: bool, event: Di
 		&"field",&"spin":
 			var center := origin
 			if spec.kind == &"field":
-				center = arena.move(origin,direction * 3.7,0.2)
+				center = clipped(origin,direction * float(spec.get("placement",3.7)))
 			if timed.size() < TIMED_LIMIT:
 				timed.append({"event":event,"spec":spec,"center":center,"left":spec.pulses,"next":clock})
+
+func clipped(origin: Vector2, offset: Vector2) -> Vector2:
+	var point := origin
+	var steps := maxi(1,ceili(offset.length()/0.30))
+	for i in steps:
+		var next := origin + offset*float(i+1)/steps
+		if not arena.line_clear(point,next,0.28):
+			break
+		point = next
+	return point
+
+func add_ward(amount: float, duration: float) -> void:
+	if not hero.alive:
+		return
+	var cap := minf(60.0, maxf(amount,float(wards.get("cap",0.0))))
+	wards["cap"] = cap
+	wards["end"] = clock+duration
+	hero.stats.set_modifier(&"m08_shield",{&"shield":{"flat":cap}})
+	hero.shield = minf(hero.stats.read(&"shield"),hero.shield+amount)
+
+func tick_wards() -> void:
+	if wards.has("end") and clock >= wards.end:
+		hero.stats.set_modifier(&"m08_shield",{})
+		hero.shield = minf(hero.shield,hero.stats.read(&"shield"))
+		wards.erase("end")
+		wards.erase("cap")
+	if wards.has("armor") and clock >= wards.armor:
+		hero.stats.set_modifier(&"m08_ward",{})
+		wards.erase("armor")
+	for target in sundered.keys():
+		if not is_instance_valid(target):
+			sundered.erase(target)
+		elif clock >= sundered[target]:
+			target.stats.set_modifier(&"m08_sunder",{})
+			sundered.erase(target)
+	if not retaliation.is_empty() and clock >= retaliation.end:
+		retaliation.clear()
+
+# Fixed-cap deployment pool. Each body is allocated at most once per concurrent role;
+# inactive bodies are hidden, and no deployment owns enemy rewards or a separate damage path.
+func release_deploy(node: Node3D) -> void:
+	node.hide()
+	# Hidden pooled animated allies must not keep advancing their skeletons.
+	node.process_mode = Node.PROCESS_MODE_DISABLED
+
+func acquire_deploy(spec: Dictionary) -> Node3D:
+	var key: String = spec.deploy+":"+spec.role
+	var pool: Array = deploy_pool.get(key,[])
+	for node: Node3D in pool:
+		if not node.visible:
+			node.process_mode = Node.PROCESS_MODE_INHERIT
+			node.show()
+			return node
+	var node: Node3D
+	if spec.deploy == "minion":
+		var ally := Actor.new()
+		add_child(ally)
+		var model := "cinderling" if spec.role == "melee" else "bone_archer" if spec.role == "ranged" else "shield_guard"
+		ally.setup(art,model,{"health":1.0,"size":0.83,"color":Color("#9ed9b3")},hero.pos)
+		art.piece(ally,Vector3(0,0.08,0),Vector3(1.45,0.045,1.45),Color("#65f4c4"),"disc",true)
+		art.piece(ally,Vector3(0,2.1,0),Vector3(0.20,0.45,0.20),Color("#8ef9d6"),"spire",true)
+		node = ally
+	else:
+		node = Node3D.new()
+		add_child(node)
+		var color: Color = spec.color
+		art.piece(node,Vector3(0,0.08,0),Vector3(1.15,0.12,1.15),Color("#497c77"),"disc",true)
+		if spec.deploy == "trap":
+			art.piece(node,Vector3(0,0.21,0),Vector3(0.75,0.26,0.75),Color("#544952"))
+			if spec.role == "cloud":
+				art.piece(node,Vector3(0,0.52,0),Vector3(0.78,0.68,0.78),color,"orb",true)
+			elif spec.role == "freeze":
+				art.piece(node,Vector3(0,0.6,0),Vector3(0.5,0.95,0.5),color,"spire",true)
+			else:
+				art.piece(node,Vector3(0,0.43,0),Vector3(0.9,0.16,0.2),color)
+				art.piece(node,Vector3(0,0.43,0),Vector3(0.2,0.16,0.9),color)
+			for j in 4:
+				var v := Vector2.from_angle(j*PI/2.0)*0.52
+				art.piece(node,Vector3(v.x,0.36,v.y),Vector3(0.22,0.52,0.22),color,"spire",true)
+		else:
+			art.piece(node,Vector3(0,0.63,0),Vector3(0.55,1.2,0.55),Color("#655464"),"spire")
+			if spec.role == "chain":
+				art.piece(node,Vector3(0,1.44,0),Vector3(0.55,0.78,0.55),color,"spire",true)
+			elif spec.role == "guard":
+				art.piece(node,Vector3(0,1.22,0),Vector3(0.95,0.82,0.20),color,"block",true)
+			else:
+				art.piece(node,Vector3(0,1.44,0),Vector3(0.55,0.65,0.55),color,"orb",true)
+			art.piece(node,Vector3(0,0.25,0),Vector3(0.95,0.20,0.95),color,"disc",true)
+	pool.append(node)
+	deploy_pool[key] = pool
+	return node
+
+func deploy(spec: Dictionary, event: Dictionary, direction: Vector2) -> void:
+	if event.has("derived"):
+		return
+	var copies := 2 if event.gem.has("legion") or event.gem.has("network") else 1
+	for i in copies:
+		var type: String = spec.deploy
+		var same: Array = []
+		var group: Array = []
+		for row in deployed:
+			if row.spec.deploy == type:
+				group.append(row)
+				if row.event.skill == event.skill:
+					same.append(row)
+		var victims := same if same.size() >= int(spec.limit) else group if group.size() >= int(DEPLOY_LIMITS[type]) else []
+		if not victims.is_empty():
+			release_deploy(victims[0].node)
+			deployed.erase(victims[0])
+		var point := clipped(hero.pos,direction*(2.8 if type == "trap" else 1.7)+direction.orthogonal()*float(i)*1.25)
+		var node := acquire_deploy(spec)
+		node.position = Vector3(point.x,0,point.y)
+		if node is Actor:
+			node.pos = point
+			node.facing = direction
+		deploy_serial += 1
+		deployed.append({"node":node,"spec":spec.duplicate(true),"event":event.duplicate(true),"pos":point,"end":clock+spec.duration,"next":clock+0.45,"born":clock,"serial":deploy_serial})
+		element_burst(point,spec.element,spec.color,1.1)
+
+func deploy_counts() -> Dictionary:
+	var counts := {"minion":0,"totem":0,"trap":0}
+	for row in deployed:
+		counts[row.spec.deploy] += 1
+	return counts
+
+func tick_deployed(delta: float) -> void:
+	for i in range(deployed.size()-1,-1,-1):
+		var row := deployed[i]
+		var spec: Dictionary = row.spec
+		if not hero.alive or clock >= row.end:
+			release_deploy(row.node)
+			deployed.remove_at(i)
+			continue
+		var point: Vector2 = row.pos
+		var is_minion: bool = spec.deploy == "minion"
+		var target: Node3D = nearest(point,spec.reach,{},hero.facing,false) if clock >= row.get("seek",0.0) else row.get("target")
+		if clock >= row.get("seek",0.0):
+			row.target = target
+			row.seek = clock+0.20
+		if not is_instance_valid(target) or not target.alive:
+			target = null
+		if is_minion:
+			var ally: Actor = row.node
+			var desired := hero.pos+Vector2.from_angle(float(row.serial)*2.4)*1.5
+			if target != null and spec.role != "guard":
+				var dest: Vector2 = target.pos
+				desired = dest if spec.role == "melee" else dest+dest.direction_to(point)*4.5
+			var distance := point.distance_to(desired)
+			var moving := distance > (1.45 if spec.role == "melee" and target != null else 0.65)
+			if moving:
+				var dir := point.direction_to(desired)
+				var offset := dir*minf(distance,delta*5.0)
+				ally.pos = arena.move(point,offset,0.32)
+				if point.distance_squared_to(ally.pos) < 0.00001:
+					ally.pos = arena.move(point,arena.steer(point,hero.pos)*delta*4.0,0.32)
+				ally.facing = dir
+			row.pos = ally.pos
+			point = row.pos
+			ally.sync_view(delta,moving,true)
+		if not is_minion:
+			row.node.scale.y = 1.0+0.08*sin(clock*5.0+float(row.serial))
+		if clock < row.next:
+			continue
+		if spec.deploy == "trap":
+			if clock-row.born < 0.45:
+				continue
+			if nearest(point,2.0,{},hero.facing,false) == null and not (row.event.gem.has("timed_blast") and clock-row.born >= 2.0):
+				continue
+			var event: Dictionary = row.event
+			event.origin = point
+			if spec.role == "cloud":
+				if timed.size() < TIMED_LIMIT:
+					var cloud := spec.duplicate()
+					cloud.kind = &"field"
+					cloud.interval = 0.55
+					timed.append({"event":event,"spec":cloud,"center":point,"left":spec.pulses,"next":clock})
+			else:
+				radial(point,spec.radius,spec.power,event,spec.color,&"nova")
+				if spec.role == "freeze":
+					for foe in arena.nearby(point,spec.radius):
+						if arena.line_clear(point,foe.pos):
+							apply_ailment(foe,&"freeze",1.0,event)
+			media.play(&"earth_rend")
+			release_deploy(row.node)
+			deployed.remove_at(i)
+			continue
+		row.next = clock+spec.interval
+		# Normal periodic actions get a new root. Traps and all derivatives retain the cast root.
+		var event: Dictionary = row.event.duplicate(true)
+		event.context = Context.new()
+		event.depth = 0
+		cast_serial += 1
+		event.id = cast_serial
+		event.origin = point
+		if spec.role == "guard":
+			if point.distance_to(hero.pos) <= spec.reach:
+				add_ward(spec.ward,2.8)
+				beam(point,hero.pos,0.65,spec.color,0.28,0.12)
+			continue
+		if target == null or point.distance_to(target.pos) > (2.15 if spec.role == "melee" else spec.reach) or not arena.line_clear(point,target.pos):
+			continue
+		var dir: Vector2 = point.direction_to(target.pos)
+		event.direction = dir
+		publish(&"cast",event)
+		if is_minion:
+			row.node.swish = 0.32
+			row.node.facing = dir
+		if spec.role == "melee":
+			damage(target,spec.power,event,spec.color)
+			beam(point,target.pos,0.75,spec.color,0.19,0.23)
+		elif spec.role == "chain":
+			chain(spec,dir,false,event)
+		else:
+			var shot := spec.duplicate()
+			shot.kind = &"projectile"
+			event.spec = shot
+			execute_skill(shot,dir,true,event)
+			for variant in [&"split",&"volley"]:
+				if event.gem.has(String(variant)):
+					for side in [-1,1]:
+						request_trigger(event,event.skill,dir.rotated(side*0.23),variant,point+dir.orthogonal()*side*0.6)
+		media.play(&"corrosion_spear")
 
 func radial(center: Vector2, radius: float, power: float, event: Dictionary, color: Color, style: StringName) -> void:
 	for target: Node3D in arena.nearby(center,radius):
@@ -329,10 +612,15 @@ func run_trigger(request: Dictionary) -> void:
 	cast_serial += 1
 	gem_diagnostics.triggers += 1
 	# Echo/split retain projectile behavior, but never create further echoes/splits.
-	if request.variant in [&"split",&"echo"]:
+	if request.variant in [&"split",&"echo",&"volley",&"double_slash"]:
 		if request.variant == &"echo":
 			event["more"] = event.get("more",[]) + [0.65]
 			event.origin = request.point
+		elif request.variant == &"volley":
+			event.origin = request.point
+		elif request.variant == &"double_slash":
+			event["more"] = event.get("more",[]) + [0.62]
+			event.origin = hero.pos
 		publish(&"trigger",event)
 		execute_skill(spec,request.direction,true,event)
 	else:
@@ -340,17 +628,42 @@ func run_trigger(request: Dictionary) -> void:
 		event["ailments"] = []
 		event["more"] = event.get("more",[]) + [0.45 if request.variant == &"aftershock" else 0.70 if request.variant == &"disaster" else 0.5]
 		publish(&"trigger",event)
-		radial(request.point,2.3 if request.variant == &"disaster" else 1.8,event.get("hit_power",spec.power),event,spec.color,request.variant)
+		radial(request.point,2.3 if request.variant == &"disaster" else 1.8,maxf(12.0,event.get("hit_power",spec.power)) if request.variant == &"retaliate" else event.get("hit_power",spec.power),event,spec.color,request.variant)
 
 func hit_supports(kind: StringName, target: Actor, event: Dictionary) -> void:
-	if event.get("dot",false) or event.get("source_id",0) != hero.get_instance_id():
+	if event.get("source_id",0) != hero.get_instance_id():
 		return
 	var gem: Dictionary = event.get("gem",{})
+	if kind == &"kill" and gem.has("kill_mana"):
+		hero.mana = minf(hero.stats.read(&"mana"),hero.mana+4.0)
+	if event.get("dot",false):
+		return
 	if kind == &"hit":
 		if gem.has("burst"):
 			request_trigger(event,event.skill,event.direction,&"burst",target.pos)
 		if gem.has("aftershock"):
 			request_trigger(event,event.skill,event.direction,&"aftershock",target.pos)
+		if gem.has("ground_charge"):
+			request_trigger(event,event.skill,event.direction,&"ground_charge",target.pos)
+		if gem.has("crit_cast") and event.get("critical",false):
+			request_trigger(event,event.skill,event.direction,&"crit_cast",target.pos)
+		if gem.has("concussion"):
+			apply_ailment(target,&"chill",0.22,event)
+		if gem.has("shield_charge") and event.context.reserve(hero.get_instance_id(),event.skill+":shield",0,int(event.depth)+1):
+			add_ward(4.0,3.0)
+		if event.get("spec",{}).get("armor_break",false) and target.alive:
+			target.stats.set_modifier(&"m08_sunder",{&"armor":{"flat":-float(target.stats.base.get(&"armor",0.0))*0.4}})
+			sundered[target] = clock+4.0
+		if event.get("spec",{}).get("spread",false) and not event.has("derived"):
+			for other in arena.nearby(target.pos,3.0):
+				if other != target and arena.line_clear(target.pos,other.pos):
+					if not event.context.reserve(hero.get_instance_id(),event.skill+":spread",other.get_instance_id(),int(event.depth)+1):
+						continue
+					var child := event.duplicate()
+					child.depth = int(event.depth)+1
+					child.derived = &"spread"
+					apply_ailment(other,&"poison",float(event.power)*0.18,child)
+					gem_diagnostics.triggers += 1
 	elif kind == &"kill" and gem.has("disaster"):
 		request_trigger(event,event.skill,event.direction,&"disaster",target.pos)
 
@@ -440,15 +753,32 @@ func launch(index: int, start: Vector2, direction: Vector2, speed: float, reach:
 	bolt["pierce"] = int(event.get("gem",{}).get("pierce",0)) if friendly else 0
 	bolt["chains"] = int(event.get("gem",{}).get("chain",0)) if friendly else 0
 	bolt["chain_depth"] = int(event.depth)
-	bolt.node.mesh = art.shape("spire" if event.skill in ["corrosion_spear","bone_archer"] else "orb")
+	var gem: Dictionary = event.get("gem",{})
+	var spec: Dictionary = event.get("spec",{})
+	bolt["return"] = friendly and (gem.has("returning") or spec.get("returning",false))
+	bolt["returned"] = false
+	bolt["start"] = start
+	bolt["travel"] = 0.0
+	bolt["next_pulse"] = clock+(0.02 if friendly and gem.has("trail") else 0.35)
+	bolt["pulse"] = friendly and spec.get("pulse",false)
+	bolt["trail"] = friendly and gem.has("trail")
+	bolt["homing"] = friendly and gem.has("homing")
+	bolt["extended"] = friendly and (bolt["return"] or bolt["pulse"] or bolt["trail"] or bolt["homing"] or gem.has("far") or gem.has("close"))
+	bolt["next_seek"] = clock
+	bolt["reach"] = reach
+	bolt.node.mesh = art.shape("spire" if (event.skill in ["corrosion_spear","bone_archer"] or spec.get("blade",false)) else "orb")
 	bolt.node.material_override = art.material(color, true)
-	bolt.node.scale = Vector3(0.19,1.16,0.19) if event.skill in ["corrosion_spear","bone_archer"] else Vector3(0.39, 0.29, 0.68) if friendly else Vector3(0.37, 0.35, 0.45)
+	bolt.node.scale = Vector3(0.19,1.16,0.19) if (event.skill in ["corrosion_spear","bone_archer"] or spec.get("blade",false)) else Vector3(0.39, 0.29, 0.68) if friendly else Vector3(0.37, 0.35, 0.45)
 	bolt.node.position = Vector3(start.x, 0.82, start.y)
-	bolt.node.rotation = Vector3(PI/2 if event.skill in ["corrosion_spear","bone_archer"] else 0.0,atan2(direction.x,direction.y),0.0)
+	bolt.node.rotation = Vector3(PI/2 if (event.skill in ["corrosion_spear","bone_archer"] or spec.get("blade",false)) else 0.0,atan2(direction.x,direction.y),0.0)
 	bolt.node.show()
 
 func tick(delta: float) -> void:
 	clock += delta
+	if not deployed.is_empty():
+		tick_deployed(delta)
+	if not wards.is_empty() or not sundered.is_empty() or not retaliation.is_empty():
+		tick_wards()
 	ailments.tick(delta, apply_periodic, expire_ailment)
 	var pending := trigger_queue
 	trigger_queue = []
@@ -462,9 +792,21 @@ func tick(delta: float) -> void:
 		if clock >= zone.next:
 			var spec: Dictionary = zone.spec
 			var center: Vector2 = hero.pos if spec.kind == &"spin" else zone.center
-			radial(center,spec.radius,spec.power,zone.event,spec.color,spec.kind)
+			if spec.get("style",&"") == &"wall":
+				var side: Vector2 = zone.event.direction.orthogonal()
+				for target in arena.nearby(center,spec.radius+1.0):
+					var local: Vector2 = target.pos-center
+					if absf(local.dot(side)) <= spec.radius and absf(local.dot(zone.event.direction)) < 1.0 and arena.line_clear(center,target.pos):
+						damage(target,spec.power,zone.event,spec.color)
+				beam(center-side*spec.radius,center+side*spec.radius,0.8,spec.color,0.5,0.4)
+			else:
+				radial(center,spec.radius,spec.power,zone.event,spec.color,spec.get("style",spec.kind))
+				if spec.get("style",&"") == &"rain":
+					for n in 4:
+						var point: Vector2 = center+Vector2.from_angle(n*TAU/4.0+clock)*spec.radius*0.65
+						spark(point,1.1,spec.color,0.4,0.28)
 			zone.left -= 1
-			zone.next += spec.interval
+			zone.next += float(spec.get("interval",1.0))
 			if zone.left <= 0:
 				timed.remove_at(i)
 	for id in cooldowns:
@@ -473,9 +815,29 @@ func tick(delta: float) -> void:
 		if bolt.space <= 0.0:
 			continue
 		var previous: Vector2 = bolt.pos
+		if bolt.extended:
+			if bolt.homing and clock >= bolt.get("next_seek",0.0):
+				bolt.next_seek = clock+0.12
+				var lock := nearest(previous,5.5,bolt.visited,bolt.direction,false)
+				if lock != null:
+					bolt.direction = bolt.direction.lerp(previous.direction_to(lock.pos),0.48).normalized()
+					bolt.node.rotation.y = atan2(bolt.direction.x,bolt.direction.y)
+			if (bolt.pulse or bolt.trail) and clock >= bolt.next_pulse:
+				bolt.next_pulse = clock+(0.32 if bolt.event.get("gem",{}).has("pulse") else 0.45)
+				var event: Dictionary = bolt.event
+				var context: Context = event.context
+				if context.reserve(hero.get_instance_id(),event.skill+":path",int(bolt.travel*10.0),int(event.depth)+1):
+					var child := event.duplicate()
+					child.depth = int(event.depth)+1
+					child.derived = &"path"
+					child.gem = {}
+					radial(previous,float(event.get("spec",{}).get("radius",2.3)) if bolt.pulse else 1.4,bolt.power*(0.78 if bolt.pulse else 0.32),child,bolt.color,&"nova")
+					gem_diagnostics.triggers += 1
 		var distance := minf(bolt.speed * delta, bolt.space)
 		var next: Vector2 = previous + bolt.direction * distance
 		bolt.space -= distance
+		if bolt.extended:
+			bolt.travel += distance
 		if not arena.line_clear(previous, next, 0.08):
 			spark(previous, 0.8, bolt.color, 0.17, 0.5)
 			bolt.space = 0.0
@@ -498,8 +860,17 @@ func tick(delta: float) -> void:
 				if target.kind == "shield_guard" and bolt.friendly:
 					hit_event = bolt.event.duplicate()
 					hit_event["impact_origin"] = previous
-				damage(target, bolt.power, hit_event, bolt.color)
-				if bolt.pierce > 0:
+				var scale := 1.0
+				if bolt.extended:
+					var gem: Dictionary = hit_event.get("gem",{})
+					if gem.has("far"):
+						scale = lerpf(0.8,1.45,clampf(bolt.travel/12.0,0,1))
+					if gem.has("close"):
+						scale = lerpf(1.45,0.8,clampf(bolt.travel/12.0,0,1))
+				damage(target, bolt.power*scale, hit_event, bolt.color)
+				if bolt.pulse:
+					pass
+				elif bolt.pierce > 0:
 					bolt.pierce -= 1
 				elif bolt.chains > 0 and bolt.friendly:
 					var next_target := nearest(target.pos,5.25,bolt.visited,bolt.direction,false)
@@ -522,6 +893,19 @@ func tick(delta: float) -> void:
 			bolt.pos = next
 			bolt.node.position = Vector3(next.x, 0.82, next.y)
 		bolt.node.visible = bolt.space > 0.0
+		if bolt.space <= 0.0 and bolt.extended and bolt.return and not bolt.returned:
+			var context: Context = bolt.event.context
+			if context.reserve(hero.get_instance_id(),bolt.event.skill+":return",int(bolt.event.id),int(bolt.event.depth)+1):
+				bolt.returned = true
+				bolt.direction = bolt.pos.direction_to(bolt.start)
+				bolt.space = bolt.pos.distance_to(bolt.start)
+				bolt.visited = {}
+				bolt.power *= 0.75
+				bolt.event = bolt.event.duplicate()
+				bolt.event.depth += 1
+				bolt.node.rotation.y = atan2(bolt.direction.x,bolt.direction.y)
+				bolt.node.visible = bolt.space > 0
+				gem_diagnostics.triggers += 1
 		if bolt.space <= 0.0:
 			bolt.erase("event")
 
@@ -616,6 +1000,10 @@ func resolve_damage(target: Actor, packet: Dictionary, event: Dictionary, color:
 	if not dot and event.get("source_id",0) == hero.get_instance_id():
 		gem_diagnostics.hits += 1
 		hit_supports(&"hit",target,impact)
+	if target == hero and not dot and not retaliation.is_empty() and clock < retaliation.end:
+		var counter: Dictionary = retaliation.event
+		retaliation.clear()
+		request_trigger(counter,counter.skill,counter.direction,&"retaliate",hero.pos)
 	publish(&"hurt", impact)
 	hit_resolved.emit(target, result.amount, impact)
 	if not dot:
@@ -625,6 +1013,7 @@ func resolve_damage(target: Actor, packet: Dictionary, event: Dictionary, color:
 			target.flash = 0.105
 	if target.health <= 0.0:
 		target.alive = false
+		sundered.erase(target)
 		target.windup = 0.0
 		target.recovery = 0.0
 		ailments.clear(target)
@@ -647,8 +1036,12 @@ func apply_hit_ailments(target: Actor, packet: Dictionary, event: Dictionary) ->
 		var strength: float = base * float(rule.scale) if rule.scale > 0 else 0.30
 		if id == &"poison":
 			strength *= float(event.get("gem",{}).get("poison",1.0))
+		if id == &"burn":
+			strength *= float(event.get("gem",{}).get("burn_amp",1.0))
 		if id == &"shock":
-			strength = 0.18
+			strength = 0.18*float(event.get("gem",{}).get("shock_amp",1.0))
+		if id == &"chill" and event.get("gem",{}).has("frost_amp"):
+			strength *= 1.4
 		if id == &"freeze":
 			strength = 1.0
 		apply_ailment(target, id, strength, event)

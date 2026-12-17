@@ -29,7 +29,7 @@ jobs:
           set -o pipefail
           godot=Godot_v4.7.2-stable_linux.x86_64
           "$godot" --headless --editor --import --quit 2>&1 | tee "${RUNNER_TEMP}/godot-import.log"
-          for milestone in 01 02 03 04 05 06 07; do
+          for milestone in 01 02 03 04 05 06 07 08; do
             XDG_DATA_HOME="${RUNNER_TEMP}/godot-test-${milestone}" "$godot" --headless --script "tests/m${milestone}.gd"
           done
           ! grep -E '(SCRIPT ERROR|^ERROR:)' "${RUNNER_TEMP}/godot-import.log"

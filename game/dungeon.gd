@@ -174,6 +174,7 @@ func start_run(population: int = 0) -> void:
 	live_rewards.clear()
 	defeated.clear()
 	training = Training.new() if population == -1 else null
+	gems.set_trial(population in [-1,25,50,100,-4])
 	training_group = false
 	focused_enemy = null
 	probe_events.clear()
@@ -681,6 +682,7 @@ func refresh_hud() -> void:
 	hud.training_view = training.display(combat.clock, hero) if training != null else {}
 	if training != null:
 		hud.training_view.merge(combat.gem_diagnostics)
+		hud.training_view["deployments"] = combat.deploy_counts()
 		hud.training_view["builds"] = gems.slots().duplicate(true)
 		hud.training_view["group"] = training_group
 		hud.training_view["enemy_kind"] = Catalog.ENEMY_ORDER[test_enemy]
@@ -704,7 +706,7 @@ func publish_probe() -> void:
 		return
 	var state := {"version":ProjectSettings.get_setting("application/config/version"), "position":[hero.pos.x, hero.pos.y], "movement":[hud.movement().x, hud.movement().y], "health":hero.health, "enemies":living, "projectiles":combat.projectile_count(), "cooldowns":combat.cooldowns, "last_chain_hits":combat.last_chain_hits, "kills":kills, "mode":stress_size, "outcome":outcome, "touch":not hud.mouse_mode, "width":get_viewport().get_visible_rect().size.x, "height":get_viewport().get_visible_rect().size.y, "quality":hud.quality, "facing":[hero.facing.x,hero.facing.y], "fps":Engine.get_frames_per_second(), "samples":perf_samples, "frames":Engine.get_process_frames(), "draws":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)}
 	state.merge({"mana": hero.mana, "training": hud.training_view, "events": probe_events,
-		"audio": combat.media.probe_cues, "icons": hud.combat_icons.size(), "effects": combat.visible_effect_count(), "particles": combat.probe_particle_count, "gems":gems.slots(), "gem_preset":gems.current, "gem_open":hud.gem_open, "gem_diagnostics":combat.gem_diagnostics, "gem_icons":hud.gem_icons.size()})
+		"audio": combat.media.probe_cues, "icons": hud.combat_icons.size(), "effects": combat.visible_effect_count(), "particles": combat.probe_particle_count, "gems":gems.slots(), "gem_preset":gems.current, "gem_open":hud.gem_open, "gem_diagnostics":combat.gem_diagnostics, "gem_icons":hud.gem_icons.size(), "deployments":combat.deploy_counts(), "gem_trial":gems.trial})
 	state.merge({"gear_open":hud.gear_panel.opened,"gear_items":gear.items,"gear_worn":gear.equipped,
 		"gear_selected":hud.gear_panel.selected,"gear_preview":hud.gear_panel.preview,"gear_stats":hero.stats.values,
 		"gear_drops":pickups.filter(func(entry: Dictionary) -> bool: return entry.kind == "gear").size(),

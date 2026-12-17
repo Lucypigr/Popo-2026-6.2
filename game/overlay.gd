@@ -112,6 +112,29 @@ var gem_socket := 0
 var gem_detail := ""
 var gem_feedback := ""
 var gem_previous: Dictionary = {}
+var active_page := 0
+var support_page := 0
+var gem_filter := 0
+var gem_fixture := -1
+const GEM_FIXTURE := Rect2(655,38,175,42)
+var gem_search: LineEdit
+const GEM_SEARCH := Rect2(430,94,185,43)
+const COLLECTION_SEARCH := Rect2(310,93,195,42)
+
+func filtered_gems(active: bool) -> Array:
+	var ids: Array = Gems.ACTIVE if active else Gems.SUPPORT.keys()
+	var result := []
+	for id in ids:
+		if not gem_search.text.is_empty() and not (Gems.label(id).contains(gem_search.text) or id.contains(gem_search.text.to_lower())):
+			continue
+		if gem_filter == 1 and not gems.owns(id):
+			continue
+		if gem_filter == 2 and gems.owns(id):
+			continue
+		if gem_filter == 3 and not active and not Gems.reason(gems.slots()[gem_slot].active,id).is_empty():
+			continue
+		result.append(id)
+	return result
 const GEM_CLOSE := Rect2(981,38,125,42)
 const GEM_LINK := Rect2(824,480,132,42)
 const GEM_REMOVE := Rect2(965,480,132,42)
@@ -176,6 +199,17 @@ func _ready() -> void:
 	seed_field.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
 	seed_field.text_submitted.connect(func(_value: String): commit_map_seed())
 	seed_field.hide()
+	gem_search = LineEdit.new()
+	add_child(gem_search)
+	gem_search.position = GEM_SEARCH.position
+	gem_search.size = GEM_SEARCH.size
+	gem_search.placeholder_text = "搜尋寶石"
+	gem_search.text_changed.connect(func(value: String):
+		active_page = 0
+		support_page = 0
+		gear_panel.gem_page = 0
+		gear_panel.gem_query = value)
+	gem_search.hide()
 	combat_icons = Media.load_icons()
 	for id in EnemyRules.AFFIXES:
 		affix_icons[id] = load("res://assets/enemies/icons/"+id+".svg")
@@ -185,6 +219,7 @@ func _ready() -> void:
 			gem_icons[id] = load(path)
 	typeface = load(FONT_PATH) if ResourceLoader.exists(FONT_PATH) else ThemeDB.fallback_font
 	title_face = load(TITLE_PATH) if ResourceLoader.exists(TITLE_PATH) else typeface
+	gem_search.add_theme_font_override("font",typeface)
 	get_viewport().size_changed.connect(interrupt_input)
 	if OS.has_feature("web"):
 		mouse_mode = not bool(JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches)"))
@@ -220,6 +255,16 @@ func on_web_touch_cancel(args: Array) -> void:
 		cancel_touch(int(changed.item(index).identifier))
 
 func _process(delta: float) -> void:
+	var collection := gear_panel.opened and gear_panel.tab == 1
+	var show_search := gem_open or collection
+	if gem_search.visible != show_search:
+		gem_search.visible = show_search
+	if show_search:
+		var search_at := COLLECTION_SEARCH if collection else GEM_SEARCH
+		if gem_search.position != search_at.position:
+			gem_search.position = search_at.position
+		if gem_search.size != search_at.size:
+			gem_search.size = search_at.size
 	if seed_field.visible != map_open:
 		seed_field.visible = map_open
 	message_time = maxf(0.0, message_time - delta)
@@ -308,6 +353,13 @@ func announce_legendary(item_name: String) -> void:
 	legendary_time = 3.6
 
 func _input(event: InputEvent) -> void:
+	if gem_search.visible:
+		if event is InputEventKey and gem_search.has_focus() and event.physical_keycode != KEY_ESCAPE:
+			return
+		if (event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventScreenDrag) and Rect2(gem_search.position,gem_search.size).has_point(event.position):
+			if event is InputEventScreenTouch and event.pressed:
+				gem_search.grab_focus()
+			return
 	if map_open:
 		if event is InputEventKey and seed_field.has_focus() and event.physical_keycode != KEY_ESCAPE:
 			return
@@ -904,6 +956,7 @@ func toggle_gems() -> void:
 	gem_detail = ""
 	gem_feedback = ""
 	gem_previous = {}
+	gem_search.release_focus()
 
 func preset_rect(i: int) -> Rect2:
 	return Rect2(47+i*130,94,120,43)
@@ -921,6 +974,14 @@ func support_rect(i: int) -> Rect2:
 	return Rect2(47+(i%4)*181,467+int(i/4.0)*48,170,43)
 
 func gem_press(point: Vector2) -> void:
+	if gems.trial and GEM_FIXTURE.has_point(point):
+		gem_fixture = (gem_fixture+1)%Gems.FIXTURES.size()
+		gem_previous = gems.compiled[gems.slots()[gem_slot].active]
+		if gems.load_fixture(gem_slot,gem_fixture):
+			gem_feedback = "已套用試玩流派 "+str(gem_fixture+1)
+			gem_detail = ""
+			gems_changed.emit()
+		return
 	if GEM_BAG.has_point(point):
 		toggle_gems()
 		toggle_gear()
@@ -949,9 +1010,28 @@ func gem_press(point: Vector2) -> void:
 			gem_detail = gems.slots()[gem_slot].supports[i]
 			gem_feedback = ""
 			return
-	for i in Gems.ACTIVE.size():
+	var active_ids := filtered_gems(true)
+	var support_ids := filtered_gems(false)
+	if Rect2(625,94,126,43).has_point(point):
+		gem_filter = (gem_filter+1)%4
+		active_page = 0
+		support_page = 0
+		return
+	if Rect2(572,280,89,38).has_point(point):
+		active_page = posmod(active_page-1,maxi(1,ceili(active_ids.size()/8.0)))
+		return
+	if Rect2(667,280,89,38).has_point(point):
+		active_page = posmod(active_page+1,maxi(1,ceili(active_ids.size()/8.0)))
+		return
+	if Rect2(572,424,89,38).has_point(point):
+		support_page = posmod(support_page-1,maxi(1,ceili(support_ids.size()/12.0)))
+		return
+	if Rect2(667,424,89,38).has_point(point):
+		support_page = posmod(support_page+1,maxi(1,ceili(support_ids.size()/12.0)))
+		return
+	for i in mini(8,maxi(0,active_ids.size()-active_page*8)):
 		if active_rect(i).has_point(point):
-			gem_detail = Gems.ACTIVE[i]
+			gem_detail = active_ids[active_page*8+i]
 			if not gems.owns(gem_detail):
 				gem_feedback = "擊倒敵人後可拾取解鎖"
 				return
@@ -959,10 +1039,9 @@ func gem_press(point: Vector2) -> void:
 			gem_feedback = "已安裝" if gems.change_active(gem_slot,gem_detail) else "其他技能欄已使用"
 			gems_changed.emit()
 			return
-	var ids := Gems.SUPPORT.keys()
-	for i in ids.size():
+	for i in mini(12,maxi(0,support_ids.size()-support_page*12)):
 		if support_rect(i).has_point(point):
-			gem_detail = ids[i]
+			gem_detail = support_ids[support_page*12+i]
 			if not gems.owns(gem_detail):
 				gem_feedback = "擊倒敵人後可拾取解鎖"
 				return
@@ -990,7 +1069,9 @@ func draw_gems() -> void:
 	draw_rect(Rect2(0,0,1152,648),Color("#100c16ed"))
 	panel(Rect2(23,23,1106,602),Color("#201923"),GOLD)
 	write("寶石構築台",Vector2(47,74),32,IVORY,title_face)
-	write("點選技能欄、插槽與寶石即可配置",Vector2(320,69),18,MUTE)
+	write("試玩模式 · 不影響正式收藏" if gems.trial else "點選技能欄、插槽與寶石即可配置",Vector2(320,69),18,MUTE)
+	if gems.trial:
+		button(GEM_FIXTURE,"試玩流派 %d / 12" % (gem_fixture+1),true)
 	button(GEM_BAG,"背包管理",false)
 	button(GEM_CLOSE,"返回戰鬥",true)
 	for i in 3:
@@ -1007,16 +1088,24 @@ func draw_gems() -> void:
 		var at := socket_rect(i).position
 		write("已連線" if good else "未連線" if not slot.links[i] else "不相容" if id!="" else "可安裝",at+Vector2(45,47),12,Color("#92cda4") if good else MUTE)
 	write("主動寶石",Vector2(47,310),20,GOLD)
-	for i in Gems.ACTIVE.size():
-		var id: String = Gems.ACTIVE[i]
+	var active_ids := filtered_gems(true)
+	var support_ids := filtered_gems(false)
+	active_page = clampi(active_page,0,maxi(0,ceili(active_ids.size()/8.0)-1))
+	support_page = clampi(support_page,0,maxi(0,ceili(support_ids.size()/12.0)-1))
+	button(Rect2(625,94,126,43),["全部","已解鎖","未解鎖","相容"][gem_filter],gem_filter!=0)
+	button(Rect2(572,280,89,38),"‹ %d" % (active_page+1),false)
+	button(Rect2(667,280,89,38),"%d ›" % maxi(1,ceili(active_ids.size()/8.0)),false)
+	for i in mini(8,maxi(0,active_ids.size()-active_page*8)):
+		var id: String = active_ids[active_page*8+i]
 		var owned := gems.owns(id)
 		gem_tile(active_rect(i),id,Catalog.SKILLS[id].label,slot.active==id,IVORY if owned else MUTE)
 		if not owned:
 			write("未解鎖",active_rect(i).position + Vector2(113,43),11,MUTE)
 	write("輔助寶石",Vector2(47,453),20,GOLD)
-	var ids := Gems.SUPPORT.keys()
-	for i in ids.size():
-		var id: String = ids[i]
+	button(Rect2(572,424,89,38),"‹ %d" % (support_page+1),false)
+	button(Rect2(667,424,89,38),"%d ›" % maxi(1,ceili(support_ids.size()/12.0)),false)
+	for i in mini(12,maxi(0,support_ids.size()-support_page*12)):
+		var id: String = support_ids[support_page*12+i]
 		var owned := gems.owns(id)
 		var allowed: bool = owned and Gems.reason(slot.active,id).is_empty()
 		gem_tile(support_rect(i),id,Gems.SUPPORT[id].name,slot.supports[gem_socket]==id,IVORY if allowed else MUTE)
@@ -1040,14 +1129,15 @@ func draw_gems() -> void:
 		write(Gems.SUPPORT[build.valid[i]].name,Vector2(813+(i%2)*128,350+int(i/2.0)*23),17,IVORY)
 	if Gems.SUPPORT.has(gem_detail):
 		var info: Dictionary = Gems.SUPPORT[gem_detail]
-		write(info.name + " · " + ("相容" if Gems.reason(slot.active,gem_detail).is_empty() else "技能標籤不相容"),Vector2(813,405),17,GOLD)
+		var reason: String = build.rejected.get(gem_detail,Gems.reason(slot.active,gem_detail))
+		write(info.name + " · " + ("相容" if reason.is_empty() else reason),Vector2(813,405),17,GOLD)
 		var desc: String = info.desc
 		write(desc.substr(0,19),Vector2(813,430),15,IVORY)
 		write(desc.substr(19),Vector2(813,451),15,IVORY)
 	button(GEM_LINK,"斷開連線" if slot.links[gem_socket] else "重新連線",slot.links[gem_socket])
 	button(GEM_REMOVE,"移除寶石",false)
 	write(gem_feedback,Vector2(813,555),17,IVORY)
-	write("配置已保存" if gems.save_ok else "保存失敗",Vector2(813,584),15,MUTE)
+	write("試玩配置不會保存" if gems.trial else "配置已保存" if gems.save_ok else "保存失敗",Vector2(813,584),15,MUTE)
 
 func toggle_map() -> void:
 	map_open = not map_open

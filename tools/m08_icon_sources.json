@@ -1,0 +1,252 @@
+{
+  "edge_thrust": {
+    "path": "lorc/barbed-spear.svg",
+    "sha256": "f27bbe91d7fab658c2bbe847b4b0ad4a467e867e9bd583124d9dc4f1cbcb17ea",
+    "git_sha": "f3af2b1fef7f333b976d13131bb8479db6a44281"
+  },
+  "armor_hammer": {
+    "path": "delapouite/hammer-break.svg",
+    "sha256": "97e813e4c9028fb5268131ae171186b8e0e4576541914c1c142bf3d308dda30b",
+    "git_sha": "d5c13c9e729b2c4c9b6e759764dba41ac9c5191e"
+  },
+  "return_blade": {
+    "path": "delapouite/armored-boomerang.svg",
+    "sha256": "89fe981f5b9cde9c0678ad7218fa793288c07800f47e3e936040c6743d5a4052",
+    "git_sha": "e26eedf72c48e9ea1e26b16b98dd227c7982bd39"
+  },
+  "rift_slash": {
+    "path": "lorc/quick-slash.svg",
+    "sha256": "d34c6112c7c315cad55f2d2318adcc20c7b324154a3bbcb604d1ba2cb66b31ce",
+    "git_sha": "1683039e1ea7e90d8360540aca5a87825756f663"
+  },
+  "magma_star": {
+    "path": "lorc/burning-meteor.svg",
+    "sha256": "849eeddb6197ec9d475ad0cc115b31645cefeccb8afcff5298e14be0717ec829",
+    "git_sha": "51729717305be4603aa2b5a926c4c1c3f56b0061"
+  },
+  "crystal_arrow": {
+    "path": "lorc/thrown-spear.svg",
+    "sha256": "e7dc1c0c1af6d2ba34d3c63c7f793aff3418749701c38474408b7e7f916c150f",
+    "git_sha": "40e28d209842d8e81433f0de8d5b1f0c4a834b20"
+  },
+  "storm_orb": {
+    "path": "lorc/double-ringed-orb.svg",
+    "sha256": "cbb98f34a756513983de1f1ea0f4be7a11ca080271752d4e641607bc5c55230b",
+    "git_sha": "9e30b5fa15aba6d7354833c52e7a46364835d340"
+  },
+  "venom_rain": {
+    "path": "lorc/heavy-rain.svg",
+    "sha256": "3c8e86bf1aa5ef9117494a29b9bb62ecdcafaa4607fc75a729c88e791cbf5b38",
+    "git_sha": "a0e38f59188fb1c1f54115506881be88a8a4bf02"
+  },
+  "bone_fan": {
+    "path": "lorc/crossed-bones.svg",
+    "sha256": "17ddf08b8a2d276cc84f7e6c0eea971f7ca85c5735f81b2e791a62647367e5da",
+    "git_sha": "dacb3e519ae03dfd125f4af6d1c134df591ce99c"
+  },
+  "flame_wall": {
+    "path": "delapouite/firewall.svg",
+    "sha256": "cd9cacd26195dd50fe3782246b126c3ea0f3e2785642536f48b8f87079f3f2fa",
+    "git_sha": "5479c27e66c343b83612d5d883c8b32344eb4726"
+  },
+  "static_domain": {
+    "path": "delapouite/lightning-dome.svg",
+    "sha256": "1e512fcf3f3ca85026cad15f99850476e53b07ccf898a06273d83f16d64becd9",
+    "git_sha": "1f8c5e76c25e4b86671f66d97215e0d44765df6d"
+  },
+  "miasma": {
+    "path": "sbed/poison-cloud.svg",
+    "sha256": "6274654729fbbc0ef9a9de1542e7e017ced5655fc5b22bfa677feb8fc0f58743",
+    "git_sha": "b9e4fe91bf67ad48a1f3d59a0676d806473c7a36"
+  },
+  "crystal_armor": {
+    "path": "lorc/crystalize.svg",
+    "sha256": "f057a9413c128481e8728d97a1fa68ece131c5df4c5730b9124852403d436a05",
+    "git_sha": "1605640b3bdac88d31e3022a0ea9c7f32556f54a"
+  },
+  "bone_servant": {
+    "path": "skoll/raise-skeleton.svg",
+    "sha256": "db908393a872f141bd298063a351d022a64cc372ad8ad688754337ebaafbbe3c",
+    "git_sha": "6ef848881d62faf7f2f57b8dc5d4285f307cc96d"
+  },
+  "ash_archer": {
+    "path": "delapouite/archer.svg",
+    "sha256": "8dd4b7b9ab215f288a6bfffb7ba8fab3ebab285f725132120faa08c9eecd9f33",
+    "git_sha": "4e2bcd5abad816b0733815ae6229627f088635c5"
+  },
+  "soul_golem": {
+    "path": "delapouite/rock-golem.svg",
+    "sha256": "eb59c6be3484420b6b53e3b5445dd3e3e30fe881a06a7416dbdeea5d4ec791db",
+    "git_sha": "bb21906088db162ee588723e0870ede32957981a"
+  },
+  "earth_trap": {
+    "path": "lorc/wolf-trap.svg",
+    "sha256": "4ed52a8fe002c0e09967bd24d6402c61f2f679aa839aa23b5be2180108b15a6d",
+    "git_sha": "d053410a8b25a0b82f29568990d3743388bec481"
+  },
+  "frost_trap": {
+    "path": "lorc/sinking-trap.svg",
+    "sha256": "a0d40e62c25f10154007f6f3c84a0bf2dc2b7640294325a335aa902bb747cc2c",
+    "git_sha": "0947467316240b8dada52fd277ac5de23ff1a109"
+  },
+  "venom_trap": {
+    "path": "skoll/box-trap.svg",
+    "sha256": "f362a063fa5ceab86fb266b25d8e0263bb7479e7ae74834f0b3b7f0818b0225b",
+    "git_sha": "708780d31cdc755ab8404b3328a501f9e2850d1f"
+  },
+  "burn_pillar": {
+    "path": "delapouite/fire-shrine.svg",
+    "sha256": "ba00b0a58a82d1481baae1933378edc0632756b4bc995ec1044b0eaac53be1a7",
+    "git_sha": "75c215412b17edc3d464bb6575b56a969ca7f216"
+  },
+  "arc_monolith": {
+    "path": "delapouite/djed-pillar.svg",
+    "sha256": "ee6e2b215e39a2a8df6c95e6d5c0fc054099e0747969511796a5fbd9c72cfe5c",
+    "git_sha": "2b70b93387f89adfe5b8dc23c2413ec7b63ca63f"
+  },
+  "ward_monolith": {
+    "path": "lorc/totem-head.svg",
+    "sha256": "9b43201e32c0e6f9d3f01469256ea2acd4235c10aa8c9fec8cd3a3ec640f38d4",
+    "git_sha": "485dd19df30f3ae7d7ef756aaec0eabcabb3b68e"
+  },
+  "returning": {
+    "path": "lorc/return-arrow.svg",
+    "sha256": "7f51954452b52926ccb7cc2ea1794db325d26bf1247acc5735ad9498c86385ec",
+    "git_sha": "55094a184059e84ddf4b04ac36478d95161a83ce"
+  },
+  "homing": {
+    "path": "delapouite/convergence-target.svg",
+    "sha256": "442526a4a77817ae21d51a86663a3a2f1c74e742acb50a6b566b832673df46c2",
+    "git_sha": "97828d88457598a0e83a4163b8251de7d19f237e"
+  },
+  "comet_trail": {
+    "path": "lorc/comet-spark.svg",
+    "sha256": "17f421b133ea03a1d027923bfe8591b92fe098a8cadc24b7779093889322a94b",
+    "git_sha": "5687241b7bd52eacaeb2afc8c19a205a7d0ddb95"
+  },
+  "volley": {
+    "path": "lorc/arrow-cluster.svg",
+    "sha256": "d4a055a7d5ae990869887026de1999f421df84f5d3f4a7415f86a9e06c008192",
+    "git_sha": "c48765a872f4825027c6f0b1ef78ef6645527ff2"
+  },
+  "far_shot": {
+    "path": "lorc/archery-target.svg",
+    "sha256": "e8583f21f1216fc7391f1ef1f37d4d6d6f25008443262397bc9a022b50d19a02",
+    "git_sha": "4e65058f909af5658709dc89fb07c15bef2eba66"
+  },
+  "close_shot": {
+    "path": "delapouite/target-prize.svg",
+    "sha256": "438014b1d3bb04f6acf98c124a7cc1d7308bbdc4b6804fb4d38c6ac2268cd8f2",
+    "git_sha": "4b9d5e1fcc2adc01b22adcadc79da75d5b97ba4e"
+  },
+  "concentrate": {
+    "path": "lorc/hammer-drop.svg",
+    "sha256": "08547f5ed9166b71a9188f69f5f03a3c59e40c3c72bf67f0bbae932291d86242",
+    "git_sha": "88cc5624f122b6821500daeebdd022612acad83f"
+  },
+  "concussion": {
+    "path": "lorc/boomerang-sun.svg",
+    "sha256": "2d332b3ae04ebff26fe7b1aa0b49713a05b446aa9d0b0c3e7593d5521c2ae2ed",
+    "git_sha": "e07791b3dd7945ced60e0e32b22db0cca5f1823e"
+  },
+  "double_slash": {
+    "path": "lorc/crossed-slashes.svg",
+    "sha256": "3d1f21988b66bfa1f0873cb737c5e8eba01ea548105236a814fd8b8fcae51fc7",
+    "git_sha": "be8f24551690a08fc4c8b0bb424954e50492751e"
+  },
+  "sweep": {
+    "path": "lorc/atomic-slashes.svg",
+    "sha256": "af61788cc4616f41d1729f1ffee6c850ce342ac5f394b40aa73cda31609c6de4",
+    "git_sha": "5a06b9ff587e93b23d52af251288e2333ad8ecd3"
+  },
+  "ground_charge": {
+    "path": "lorc/saber-slash.svg",
+    "sha256": "77974c15ae1f50c995a3eeb282108b7f4585ae8004228be6ea975b4880f38cd0",
+    "git_sha": "7bbe45e9049d381ca9ad04f44f8cf89a42c89c4c"
+  },
+  "pulse": {
+    "path": "sbed/pulse.svg",
+    "sha256": "e6456ed651455d211583df4e8f09d2623a3160fe08f5271cc6fa69a214e9d8a5",
+    "git_sha": "c5d37acc23f2519eb5fab9d8413be4da6730cfbb"
+  },
+  "fire_convert": {
+    "path": "lorc/flame-spin.svg",
+    "sha256": "85bd3c5d8a1cadd98dcb5e58fff3c1d6fbc17b859399c343bd11c72963994d04",
+    "git_sha": "f3394fbb5a2e6a1ce34964f46054d1488d5812f4"
+  },
+  "lightning_convert": {
+    "path": "delapouite/lightning-flame.svg",
+    "sha256": "8d35a01b0efc804890c6796a237d7815faad0bd733d14c0427f74544d9cc93a4",
+    "git_sha": "62751611f27a16533fb8de3658bc4596dda616ed"
+  },
+  "poison_convert": {
+    "path": "lorc/poison-bottle.svg",
+    "sha256": "6b0e457a30238bc99a7567ac9ace76bf77386c1b92f985cbe1338d119e754492",
+    "git_sha": "9bb903b1d30b91bb0a170f03bd09bfa5c0609795"
+  },
+  "burn_force": {
+    "path": "lorc/frostfire.svg",
+    "sha256": "5bd01b5e90d6862a11287cb096587c8e010ff8755a3130218948c24f6caa205a",
+    "git_sha": "f0ec6fbaaff61a870571311e14ef7439303af5eb"
+  },
+  "frost_lock": {
+    "path": "lorc/snowflake-2.svg",
+    "sha256": "98f64f6f3a78a81879640b07a2582cb47597eedb0f9f7c566be7f100c19625c5",
+    "git_sha": "33841999535b919c48304e0648bd79cd9ee95db5"
+  },
+  "shock_amp": {
+    "path": "lorc/lightning-frequency.svg",
+    "sha256": "7cf53409eb7c8a47961390ac35a110f5aaac77476ff404ab64bb66fba8e4e32b",
+    "git_sha": "8047526ac175592d9a66e592fc7f2673accec1c2"
+  },
+  "legion": {
+    "path": "delapouite/meeple-army.svg",
+    "sha256": "801045dbd7b54610e234aae616c4fb38e64230cadcc6db32f14c6b536d8ea004",
+    "git_sha": "adbb208d086cfbca64d6fb5b3e16ff54ef0abbff"
+  },
+  "swift_minion": {
+    "path": "darkzaitzev/running-ninja.svg",
+    "sha256": "504857ff98caf658a496c6206e78bc787ac7e2e1e9598f6368167e99a409a439",
+    "git_sha": "c4f739fce6ea557f69912cf59414dbb2ead9035e"
+  },
+  "stalwart": {
+    "path": "delapouite/healing-shield.svg",
+    "sha256": "e6e93185ef859eb8cd71cdef2de7991995e977a0eab465a30f2a45ac9ed22a25",
+    "git_sha": "6666762a1b6cb5eb491921de677dd34b3bc2d49a"
+  },
+  "timed_blast": {
+    "path": "lorc/time-trap.svg",
+    "sha256": "364d951f302cbad3d2e9a5b38a3e08be147cdcba6c36c91eb497728ad9c44e69",
+    "git_sha": "a3c7c4ebd94dac389df2cd199cd5ecf05404e887"
+  },
+  "trap_network": {
+    "path": "delapouite/mesh-network.svg",
+    "sha256": "f2dac96ae85146b76ccb418f40581de4c2510beed74f37bce704ce12d78e854e",
+    "git_sha": "13c3864f9afa4aae8da591e94ed9d0af394882fe"
+  },
+  "persistent": {
+    "path": "lorc/hourglass.svg",
+    "sha256": "38459facefd9e01b25f2ef5d490d6ac5ac49ae51441b15f7c140e389e7650959",
+    "git_sha": "10204df071d898a8f4255f3db7cbced087aaff61"
+  },
+  "crit_cast": {
+    "path": "lorc/fragmented-meteor.svg",
+    "sha256": "a7bd53c4ef448c4a8233bd76e69f9bc5b6acb2823092df7becaa7bd6a3264ea3",
+    "git_sha": "8e91d0630d2582e8dc733d2907081b6fd3599caf"
+  },
+  "retaliate": {
+    "path": "delapouite/shield-bash.svg",
+    "sha256": "4ee32e35a0397991b9fd869cc8ef9b6600062207063507621668e73eb5052adf",
+    "git_sha": "063af8c5ffe814c427aa72348e39d44761cdc414"
+  },
+  "kill_mana": {
+    "path": "lorc/extraction-orb.svg",
+    "sha256": "4156eb2f2a0e91a682259cd6d6b1317da625e2ec025efe4783d206db034a73fc",
+    "git_sha": "73bb6bdbbcca607e6d3928a4f83f0dc68c00ff17"
+  },
+  "shield_charge": {
+    "path": "lorc/energy-shield.svg",
+    "sha256": "a37f7bee25d1feea61a8cd82687b7118c2a8fc01977a79e101d8befaba276ff2",
+    "git_sha": "0f491cbfb5d6870aff3d0d7949aed2eaf38e2f35"
+  }
+}

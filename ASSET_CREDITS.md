@@ -56,3 +56,10 @@ Quaternius 兩項來源的公開下載端回傳配額錯誤，M01 實際匯入 K
 - Kay Lousberg，[KayKit Dungeon Remastered 1.0](https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0)，固定上游 commit `b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07`；CC0（`assets/m07/LICENSE.txt`）。13 種實際引用的 GLB：寶箱、柱、火炬、拱壁、石磚、岩屑地板、岩石碎塊、破壁、裝飾柱、燭台、鑰匙、木桶、階梯。逐項上游 Git blob、大小、SHA-256、匯入後 SHA-256 及共享 atlas SHA-256 見 `tools/m07_model_sources.json`，`tools/fetch_m07_art.py` 可重建。只下載指定模型與授權，去除各 GLB 重複內嵌的同一張圖集，改引用 `assets/m07/dungeon_texture.png`。模型依碰撞格正規化比例、場景分區及地面批次，不增加即時光源。
 - 石棺、墓碑、祭壇、晶礦、石筍與低矮邊牆為專案原創低多邊形組合幾何；並非上游 KayKit 模型。Kenney Modular Dungeon 來源仍沿用 M01 授權；Modular Cave Kit 直接頁面未取得可核對的下載，腐晶深窟以 KayKit 岩屑／破壁與原創晶礦、石筍替代，不宣稱已匯入 Kenney Cave Kit。M14 可再升級正式場景美術。
 - Noto Sans／Serif CJK TC（SIL OFL 1.1）用 TC 原字型保留既有碼位並新增探索介面所需字形。
+
+## M08 技能與寶石擴充
+
+- 新增 50 個個別 Game-icons.net SVG（22 主動、28 輔助），CC BY 3.0；固定上游 [82d9488](https://github.com/game-icons/icons/tree/82d948812bfe3f269ef8f731dcdb07b08160edc4)。每個實際使用的作者（來源路徑首段）、檔名、Git blob SHA-1、原始 SHA-256 見 `tools/m08_icon_sources.json`；`tools/fetch_m08_art.py` 驗證大小和雜湊後重建。去黑底並標準化 128×128，保留原畫輪廓。授權及作者資訊與 M03 相同管理。
+- 22 個原創確定性合成施放 WAV，`tools/make_m08_audio.py` 可重建，無第三方取樣；沿用六路音效池及 Kenney 命中音效／粒子。召喚盟友沿用已匯入 KayKit CC0 骸兵、骨弓手與盾衛模型、移動／待機／攻擊動畫；加青色地環及頂部盟友標記，不另下載重複 GLB。
+- 陷阱三款（交叉震板、冰晶、毒囊）、圖騰三款（火焰核柱、雷晶尖碑、庇護盾碑）為專案原創幾何，使用共享網格與材質、啟用脈衝及現有範圍效果池。召喚模型與部署物仍是可玩低多邊形原型，M14 再精修。所有 50 個圖示、22 WAV 已實際匯入並由 HUD／戰鬥引用。
+- Noto Sans／Serif CJK TC（SIL OFL 1.1）保留原字碼並加入新寶石與試玩 UI 字形。

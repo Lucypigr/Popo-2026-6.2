@@ -41,7 +41,7 @@ static func roll(random: RandomNumberGenerator, enemy: String, area: int, wave: 
 	tier = clampi(tier,0,2)
 	var affix_bonus := mini(affixes.size(),2)
 	weights[0] += difficulty * 3 + tier * 3 + affix_bonus * 2
-	weights[1] += tier
+	weights[1] += tier + (6 if enemy in ["hexdrifter","bell_mender"] and owned.size() < 20 else 1)
 	for id in affixes.slice(0,2):
 		if AFFIX_BIAS.has(id):
 			for i in weights.size():
@@ -64,6 +64,12 @@ static func roll(random: RandomNumberGenerator, enemy: String, area: int, wave: 
 		var ids := Gems.ACTIVE + Gems.SUPPORT.keys()
 		var gem_weights := []
 		for id: String in ids:
-			gem_weights.append(1 if id in owned else 7 if enemy in ["hexdrifter","bell_mender"] and id in Gems.SUPPORT else 5)
+			var compatible := false
+			if id in Gems.SUPPORT:
+				for active in owned:
+					if active in Gems.ACTIVE and Gems.reason(active,id).is_empty():
+						compatible = true
+						break
+			gem_weights.append(1 if id in owned else 11 if id in Gems.ACTIVE and owned.size() < 20 else 9 if compatible else 7 if enemy in ["hexdrifter","bell_mender"] and id in Gems.SUPPORT else 5)
 		return {"kind":"gem", "gem":ids[index(random, gem_weights)]}
 	return {"kind":reward}

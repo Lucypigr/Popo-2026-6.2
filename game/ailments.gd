@@ -22,6 +22,8 @@ func apply(target: Actor, id: StringName, strength: float, cause: Dictionary) ->
 	var resist := target.stats.read(&"status_resist")
 	var control := target.stats.read(&"control_resist") if id in [&"chill", &"freeze"] else 0.0
 	var duration: float = rule.time * (1.0 - resist) * (1.0 - control)
+	if id in [&"chill",&"freeze"] and cause.get("gem",{}).has("frost_amp"):
+		duration *= 1.35
 	if duration < 0.08:
 		return false
 	var state: Dictionary = active.get(target, {})

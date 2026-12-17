@@ -12,7 +12,7 @@ const check=(p,f,a,t=45000)=>p.waitForFunction(f,a,{timeout:t});
  await p.goto(origin+"?probe=1",{waitUntil:"domcontentloaded"});
  await check(p,()=>window.__M01?.outcome==="ready");
  assert.equal((await state(p)).version,process.env.POPO_WEB_VERSION || "0.5.0");
- assert.equal((await state(p)).gem_icons,20);
+ assert.equal((await state(p)).gem_icons,70);
  const box=await p.locator("canvas").boundingBox(), scale=Math.min(box.width/1152,box.height/648);
  const tap=async(x,y)=>{await p.touchscreen.tap(box.x+(box.width-1152*scale)/2+x*scale,box.y+(box.height-648*scale)/2+y*scale)};
  await tap(576,385); await check(p,()=>window.__M01.outcome==="");

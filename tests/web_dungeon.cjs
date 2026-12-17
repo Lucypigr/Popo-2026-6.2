@@ -10,7 +10,7 @@ const url=process.env.POPO_WEB_URL||"http://127.0.0.1:8774/";
  await p.goto(url+"?probe=1",{waitUntil:"domcontentloaded"});
  const wait=(f,a,t=90000)=>p.waitForFunction(f,a,{timeout:t}), state=()=>p.evaluate(()=>window.__M01);
  await wait(()=>window.__M01?.outcome==="ready");
- assert.equal((await state()).version,"0.7.0");
+ assert.equal((await state()).version,process.env.POPO_WEB_VERSION||"0.7.0");
  const box=await p.locator("canvas").boundingBox(),s=Math.min(box.width/1152,box.height/648);
  const point=(x,y,id=0)=>({x:box.x+(box.width-1152*s)/2+x*s,y:box.y+(box.height-648*s)/2+y*s,id});
  const tap=(x,y)=>{const q=point(x,y);return p.touchscreen.tap(q.x,q.y)};

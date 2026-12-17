@@ -32,7 +32,7 @@ func _ready() -> void:
 		var path := "res://assets/combat/audio/%s.ogg" % SOUNDS[cue]
 		if ResourceLoader.exists(path):
 			clips[cue] = load(path)
-	for id in ["corrosion_spear","earth_rend","ember_field","blade_storm","frost_nova"]:
+	for id in preload("res://game/gems.gd").ACTIVE.slice(3):
 		var path := "res://assets/gems/audio/%s.wav" % id
 		if ResourceLoader.exists(path):
 			clips[StringName(id)] = load(path)

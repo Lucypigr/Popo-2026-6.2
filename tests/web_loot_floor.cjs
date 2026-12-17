@@ -20,31 +20,45 @@ const {chromium}=require("playwright");
  await tap(837,552);
  await check(()=>window.__M01.gear_worn.weapon===2);
  await tap(1039,60);
- // Seed only the saved pity counter. Combat, loot, sound and claiming use live controls.
+ // Seed the saved pity counter and a valid rare tier-3 wand in this isolated browser profile.
+ // This keeps the first lethal spell outside auto-pickup range; combat, loot, sound and claiming use live controls.
  await p.evaluate(()=>{
   const key="popo-2026-6.2.profile/user://equipment_v2.json";
   const profile=JSON.parse(localStorage.getItem(key));
   profile.pity=16;
+  const wand=profile.items.find(x=>x.id===2);
+  Object.assign(wand,{rarity:"rare",level:3,unique:"",affixes:[
+   {id:"arcane",tier:3,value:15.2},{id:"precise",tier:3,value:0.076},
+   {id:"chant",tier:3,value:0.209},{id:"piercing",tier:3,value:0.152}
+  ]});
   localStorage.setItem(key,JSON.stringify(profile));
  });
  await p.reload({waitUntil:"domcontentloaded"});
  await check(()=>window.__M01?.outcome==="ready");
+ await check(()=>window.__M01.gear_stats.spell_damage>=23);
  await tap(576,385);
  await check(()=>window.__M01.outcome==="");
+ await tap(1039,438); // Fire a remote chain before enemies get into pickup distance.
  await tap(951,42); // low, so combat is responsive even on software rendering
+ // The prior four-input loop could automatically collect the first drop before
+ // inspection. Start at range, then inspect after each individual cast, ensuring the
+ // ground-reward path (rather than an already-claimed reward) is exercised.
  let drop=false;
- for(let i=0;i<50;i++){
-   for(const [x,y] of [[974,571],[963,486],[1039,438],[1050,527]]) await tap(x,y);
-   const s=await p.evaluate(()=>window.__M01);
-   if(s.pending_loot.some(x=>x.kind==="gear")||s.gear_items.length>4){drop=true;break;}
-   assert.notEqual(s.outcome,"dead","expected to kill an enemy before dying");
-   await p.waitForTimeout(220);
+ for(let i=0;i<60&&!drop;i++){
+   for(const [x,y] of [[1039,438],[974,571],[963,486],[1050,527]]){
+     await tap(x,y);
+     await p.waitForTimeout(120);
+     const state=await p.evaluate(()=>window.__M01);
+     if(state.pending_loot.some(x=>x.kind==="gear"&&["rare","unique"].includes(x.item.rarity))){drop=true;break;}
+     assert.notEqual(state.outcome,"dead","expected to kill an enemy before dying");
+   }
+   if(!drop)await p.waitForTimeout(160);
  }
- assert.ok(drop,"An actual adventure kill must drop a gear item");
+ assert.ok(drop,"An actual ranged adventure kill must leave a gear item on the ground");
  const s=await p.evaluate(()=>window.__M01);
  if(s.loot_labels && process.env.POPO_FLOOR_SCREENSHOT) await p.screenshot({path:process.env.POPO_FLOOR_SCREENSHOT});
  assert.ok(s.audio.rare_drop>0 || s.audio.unique_drop>0,"Rare drop cue played through Web audio pool");
- const award = s.pending_loot.find(x=>x.kind==="gear");
+ const award = s.pending_loot.find(x=>x.kind==="gear"&&["rare","unique"].includes(x.item.rarity));
  assert.ok(award,"The rare item must still be on the ground at reload");
  {
   await p.reload({waitUntil:"domcontentloaded"});

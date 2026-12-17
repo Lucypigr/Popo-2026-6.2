@@ -274,7 +274,7 @@ func restore() -> void:
 
 func migrate(gem_legacy: bool) -> void:
 	if restored_legacy or (not loaded and gem_legacy):
-		unlocked = Gems.ACTIVE + Gems.SUPPORT.keys()
+		unlocked = Gems.LEGACY_ACTIVE + Gems.LEGACY_SUPPORT
 		save()
 
 func remember_configured(presets: Array) -> void:

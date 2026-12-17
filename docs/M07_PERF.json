@@ -237,6 +237,24 @@
         ],
         "draws": 277
       }
+    ],
+    "production_low_quality_mobile_traversal": [
+      {
+        "seed": 7072026,
+        "rooms": 10,
+        "total": 83,
+        "active": 15,
+        "chunks": 10,
+        "samples": [
+          10.1767045980202,
+          10.0898917629793,
+          8.93655049151028,
+          9.70496894409938,
+          8.63889422153964,
+          9.63391136801541
+        ],
+        "draws": 275
+      }
     ]
   },
   "native": {
@@ -285,5 +303,6 @@
         "total": 83
       }
     ]
-  }
+  },
+  "production_commit": "ffad8d21f3eea6200eb14424f3cd269b5695b94d"
 }

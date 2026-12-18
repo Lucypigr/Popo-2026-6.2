@@ -1,0 +1,21 @@
+name: M08.2 plugin and slash qualification
+on:
+  push:
+    branches: [dev/m082-vfx]
+    paths: ['.github/workflows/m082-pilot.yml', 'tools/vfx_pilot_sources.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 tools/vfx_pilot_sources.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m082-pilot-sources
+          path: build/m082-pilot-sources/
+          retention-days: 7

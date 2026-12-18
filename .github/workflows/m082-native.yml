@@ -1,0 +1,63 @@
+name: M08.2 isolated native Effekseer qualification
+on:
+  push:
+    branches: [dev/m082-vfx]
+    paths: ['.github/workflows/m082-native.yml','tools/m082_native_probe.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Godot and Web template
+        run: |
+          curl --fail --location --retry 2 -o "$RUNNER_TEMP/godot.zip" https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+          python3 tools/install_web_template.py
+      - name: Prepare isolated pinned plugin and official sample
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p build/native-evidence
+          set -o pipefail
+          python3 tools/m082_native_probe.py 2>&1 | tee build/native-evidence/prepare.log
+      - name: Import, play natively and export single-thread Web
+        run: |
+          set -o pipefail
+          export EVIDENCE="$PWD/build/native-evidence"
+          cd "$RUNNER_TEMP/m082-native/project"
+          g=Godot_v4.7.2-stable_linux.x86_64
+          "$g" --headless --editor --import --quit 2>&1 | tee "$EVIDENCE/import.log"
+          ! grep -E '(SCRIPT ERROR|^ERROR:)' "$EVIDENCE/import.log"
+          "$g" --headless --quit-after 20 2>&1 | tee "$EVIDENCE/native.log"
+          grep NATIVE_EFFECT_PLAY_REQUEST "$EVIDENCE/native.log"
+          mkdir -p web
+          "$g" --headless --export-release Web web/index.html 2>&1 | tee "$EVIDENCE/export.log"
+          cp -r web "$EVIDENCE/web"
+      - name: Real Chromium Web rendering
+        run: |
+          set -o pipefail
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8776 --directory build/native-evidence/web &
+          node - <<'JS' | tee build/native-evidence/browser.log
+          const {chromium}=require('playwright');
+          (async()=>{const b=await chromium.launch({args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try{const c=await b.newContext({recordVideo:{dir:'build/native-evidence/video'},viewport:{width:844,height:390}});const p=await c.newPage();
+          const errors=[];let played=false;p.on('console',m=>{console.log(m.text());if(m.text().includes('NATIVE_EFFECT_PLAY_REQUEST'))played=true;if(/SCRIPT ERROR|RuntimeError|^ERROR:/.test(m.text()))errors.push(m.text())});p.on('pageerror',e=>errors.push(e.message));
+          await p.goto('http://127.0.0.1:8776/');for(let i=0;i<30&&!played;i++)await p.waitForTimeout(1000);
+          if(!played)throw Error('No native effect playback request in browser');
+          for(let i=0;i<12;i++){await p.screenshot({path:'build/native-evidence/frame-'+i+'.png'});await p.waitForTimeout(100);}
+          await c.close();if(errors.length)throw Error(errors.join('\n'));
+          }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m082-native-probe
+          path: build/native-evidence/
+          retention-days: 14

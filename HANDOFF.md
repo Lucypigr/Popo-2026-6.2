@@ -7,3 +7,7 @@
 - 完整原生九套 2,365 項（原 2,267 及 98 本次專屬），全部通過；原 M08 30 主動、40 輔助、12 流派與掉寶及存檔相容仍通過。手機尺寸實際 Web 30 技能逐一施放、八怪物生成、三主題與探索觸控通過。詳細 Web 與效能見 DEVLOG／M081_PERF.json。25/50/100 普通 Web FPS 6.15/4.92/3.32 → 7.33/5.39/3.92；召喚壓力 5.86/5.11/3.43 → 7.09/5.87/4.22。固定 Seed 7072026 三主題起始及實戰對照通過。低畫質 100 敵早期 0.86 比例退步 25.9%，自適應改為原版 0.70 後兩次配對 M08/M08.1 為 5.89/5.18 及 5.52/5.30，仍約 4–12% 退步但無先前大幅下降。
 - 下一步：玩家重點驗證 iPhone 低/高畫質、毒獸輪廓及技能特效。若需更大幅的角色與場景藝術重製，優先解決上表未替換項，不以資料數量代替藝術品質；M09 再續天賦樹，先讀 combat_stats、gear、gems、dungeon、overlay，M10 Boss。Notion 未找到可確認是 Popo-2026-6.2 的專案頁，未寫入其他專案。
 - 正式發布 commit [e1d8027](https://github.com/Lucypigr/Popo-2026-6.2/commit/e1d8027e2ebd7a57016ed22b8c4d1eb84d97c876)，[Actions #50099227316](https://github.com/Lucypigr/Popo-2026-6.2/actions/runs/50099227316) verify、Web export、deploy 全部成功。正式 [遊戲](https://lucypigr.github.io/Popo-2026-6.2/) version.txt 已核對；正式 HTTP 匯出檔下載後實際 Chromium 觸控重測技能預覽、解析比例、寶石試玩及召喚命中／重整隔離均成功。沙盒無法直接連正式 URL 開啟 Chromium（ERR_EMPTY_RESPONSE），以實際正式匯出檔本地 HTTP 測試替代；iPhone 真機未驗。
+
+
+## 2026-12-18｜M08.2 VFX pilot（開發中，不是發布版）
+分支 `dev/m082-vfx`，素材及五種技能接線 commit `796a6a8`。Actions `50287871377` 進行 Godot 4.7.2 完整回歸、單執行緒 Web、五種技能錄影及同環境效能比較。來源與缺口見 `docs/M082_PILOT.md`。先核對 Artifact 並檢視動態畫面；只有五種代表技能通過視覺驗收後才擴充其餘 25 種。另以隔離專案測試 Effekseer 原生 Web 相容性。main 與正式站未變更。

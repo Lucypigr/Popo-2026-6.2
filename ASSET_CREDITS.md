@@ -75,3 +75,7 @@ Quaternius 兩項來源的公開下載端回傳配額錯誤，M01 實際匯入 K
 - **Kenney，Particle Pack，CC0**：[官方頁面](https://kenney.nl/assets/particle-pack)，沿用 M02 原始固定 zip 雜湊，28 張 256px 以下平滑粒子遮罩（斬擊、煙霧、火、火花、軌跡、法陣）。將原黑背景亮度轉為透明 alpha，保留輪廓；遊戲依屬性套色，保留線性過濾。
 - **rubberduck，25 special effects rendered with Blender，CC0**：[來源](https://opengameart.org/content/25-special-effects-rendered-with-blender)，`blender-volumetric-particles-effects.zip`，六組八格 atlas（火、霜、毒霧、火柱、法環、震波）。每一原始 PNG 成員及雜湊都已記錄，只取特效圖像，不執行 Blender 預設檔；512×256 圖集，以 128px atlas frame 共用物件池。
 - 70 顆寶石及十件裝備已使用非像素 Game-icons SVG（CC BY 3.0，M03/M05/M08 作者與版本紀錄沿用），不重新下載；地面掉寶改引用相同圖示的 billboard 及透明稀有光柱。主角、其餘七怪物、三盟友維持 M01/M06 已有 CC0 rig 模型及動畫。模型與貼圖分層縮放、低畫質保留合格透明粒子。三個新增場景圖集啟用 mipmaps；特效 atlas 不生成 mipmap 以避免跨格滲色。
+
+
+## M08.2 開發分支試驗素材（尚未發布）
+參見 `docs/M082_PILOT.md` 與 `assets/m082/manifest.json`：Viktor Hahn（CC BY 4.0，原始署名及授權見 `assets/m082/LICENSE-spell.txt`）、Unity Labs（CC0）、MAGICAL X SPIRAL（CC0）、MetaShinryu（CC0）。只納入選定原始影格經裁切、縮放、取樣及 WebP packing 的八組圖集。插件及 Binbun 尚未納入遊戲。

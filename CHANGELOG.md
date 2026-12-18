@@ -66,3 +66,7 @@
 - 加入普攻、火魂彈、霜刃與雷鳴，支援觸控自動或手動瞄準，以及滑鼠瞄準。
 - 加入近戰、遠程與重擊三種敵人、25／50／100 隻壓力模式、畫質切換與效能讀數。
 - 建立 Godot 4.7.2 Web 匯出、GitHub Pages 工作流程及 M01 回歸測試。
+
+## Unreleased — M08.2 VFX pilot (development branch only)
+- Added eight licensed sourced atlas assets and initial five skill mappings; no gameplay values changed.
+- Godot 4.7.2 regression/Web/Chromium checks passed, but actual visual quality is not accepted. Native Effekseer isolated single-thread Web test passed; legacy CC0 conversion remains blocked. Not released or merged. Evidence: `docs/M082_PILOT.md`.

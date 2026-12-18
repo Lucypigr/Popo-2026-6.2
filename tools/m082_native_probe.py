@@ -1,5 +1,6 @@
 """Prepare isolated Effekseer test from official release and tagged example assets."""
-import hashlib, json, os, pathlib, shutil, subprocess, tarfile, zipfile
+import hashlib, json, os, pathlib, subprocess, zipfile
+from install_web_template import read_range, VERSION
 root=pathlib.Path(os.environ["RUNNER_TEMP"])/"m082-native"
 root.mkdir(exist_ok=True)
 def download(url,path,max_bytes):
@@ -7,6 +8,28 @@ def download(url,path,max_bytes):
 plugin=root/"plugin.zip"
 download("https://github.com/effekseer/EffekseerForGodot4/releases/download/1.80.7/EffekseerForGodot4-180_7.zip",plugin,52428800)
 assert hashlib.sha256(plugin.read_bytes()).hexdigest()=="581e02b4ad773df39674c6c5d57bc6c132adf6fe38ae60a75bf230f251d56fef"
+# The existing installer deliberately installs only the normal single-thread template.
+# Isolate the two dlink templates; the ZIP's member CRC is verified by ZipFile.read.
+home=pathlib.Path(os.environ.get("XDG_DATA_HOME",pathlib.Path.home()/".local/share"))
+dest=home/"godot/export_templates"/VERSION
+dest.mkdir(parents=True,exist_ok=True)
+for variant in ["debug","release"]:
+    name=f"web_dlink_nothreads_{variant}.zip"
+    sparse=root/f"template-{variant}.tpz"
+    first,last,total,tail=read_range("-65536",65536,"member=directory")
+    with sparse.open("wb") as f:
+        f.seek(first);f.write(tail)
+    with zipfile.ZipFile(sparse) as z:
+        entry=z.getinfo("templates/"+name)
+    first,last,total2,chunk=read_range(f"{entry.header_offset}-{entry.header_offset+entry.compress_size+512}",40000000,f"member={entry.header_offset}")
+    assert total==total2 and first==entry.header_offset
+    with sparse.open("r+b") as f:
+        f.seek(first);f.write(chunk)
+    with zipfile.ZipFile(sparse) as z:
+        payload=z.read(entry)
+    (dest/name).write_bytes(payload)
+    print("DLINK TEMPLATE",name,hashlib.sha256(payload).hexdigest(),flush=True)
+    sparse.unlink()
 p=root/"project";p.mkdir(exist_ok=True)
 with zipfile.ZipFile(plugin) as z:
     for info in z.infolist():
@@ -73,6 +96,8 @@ name="Web"
 platform="Web"
 runnable=true
 export_filter="all_resources"
+include_filter=""
+exclude_filter="web/*"
 export_path="web/index.html"
 [preset.0.options]
 variant/extensions_support=true

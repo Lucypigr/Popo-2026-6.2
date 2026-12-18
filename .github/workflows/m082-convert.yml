@@ -1,0 +1,29 @@
+name: M08.2 convert original CC0 Effekseer effects
+on:
+  push:
+    branches: [dev/m082-vfx]
+    paths: ['tools/m082_convert_effekseer.py','.github/workflows/m082-convert.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install virtual display
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 libopenal1
+      - name: Convert selected CC0 effects
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p build/m082-converted
+          set -o pipefail
+          python3 tools/m082_convert_effekseer.py 2>&1 | tee build/m082-converted/conversion.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m082-native-converted
+          path: build/m082-converted/
+          retention-days: 14

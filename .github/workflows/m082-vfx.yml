@@ -1,0 +1,33 @@
+name: M08.2 VFX source qualification
+on:
+  push:
+    branches: [dev/m082-vfx]
+    paths: ['.github/workflows/m082-vfx.yml', 'tools/m082_*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Download and inventory upstream assets
+        run: |
+          mkdir -p build/m082
+          python3 tools/m082_probe.py
+      - name: Install Godot 4.7.2 and Web template
+        run: |
+          curl --fail --location --retry 2 --max-time 120 -o "${RUNNER_TEMP}/godot.zip" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          unzip -q "${RUNNER_TEMP}/godot.zip" -d "${RUNNER_TEMP}/godot"
+          echo "${RUNNER_TEMP}/godot" >> "${GITHUB_PATH}"
+          python3 tools/install_web_template.py
+      - name: Verify engine
+        run: Godot_v4.7.2-stable_linux.x86_64 --version | tee build/m082/godot-version.txt
+      - name: Upload source qualification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m082-source-probe
+          path: build/m082/
+          retention-days: 7

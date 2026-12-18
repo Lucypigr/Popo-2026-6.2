@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Install virtual display
-        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 libopenal1
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 libopenal1 libopengl0 libglx0 libglfw3
       - name: Convert selected CC0 effects
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,58 @@
+{
+  "fire_cast": {
+    "frames": 11,
+    "cell": 256,
+    "cols": 4,
+    "source": "Viktor Hahn fireball.png frames 1–11",
+    "sha256": "4fc5d7e1c6fd03d9b1fc3334babac48d6b5aac5c4f16a973476b88df52d2c1fd"
+  },
+  "fire_flight": {
+    "frames": 16,
+    "cell": 256,
+    "cols": 4,
+    "source": "Viktor Hahn fireball.png frames 12–27",
+    "sha256": "0206db496d05963e602e5099fb88b6ddc783725c3bd1cc23a3fc6cc11342e8e9"
+  },
+  "fire_impact": {
+    "frames": 25,
+    "cell": 256,
+    "cols": 4,
+    "source": "Unity Labs Explosion00_5x5.tga frames 0–24",
+    "sha256": "e4cd9620838ec293918277698631d628bf24072f8d9e5c1d0118aff6615277f2"
+  },
+  "frost_burst": {
+    "frames": 32,
+    "cell": 256,
+    "cols": 4,
+    "source": "Viktor Hahn flash_freeze.png every third frame",
+    "sha256": "3638b1fb2a43c1330e5f0340f4513b0fe0fe329062f651d17461cbdf64757364"
+  },
+  "poison_burst": {
+    "frames": 19,
+    "cell": 256,
+    "cols": 4,
+    "source": "Viktor Hahn skull_smoke_green.png odd frames",
+    "sha256": "61831c88804d4a390d2765790da32eac9a124c2ae00c1c44de1a2e7d1b0ee6e9"
+  },
+  "electric_arc": {
+    "frames": 8,
+    "cell": 128,
+    "cols": 4,
+    "source": "MAGICAL X SPIRAL Thunder2.png eight authored arc shapes",
+    "sha256": "f1b3a1abd445922e44c3e479f73b24e30ce2bb120e4215b7bd7c99b5e8c836ab"
+  },
+  "electric_impact": {
+    "frames": 10,
+    "cell": 256,
+    "cols": 4,
+    "source": "Viktor Hahn flash02.png all 10 frames",
+    "sha256": "c6b515501805cd41254f526f70ce0ee73ef207f56b7853591419b7ee8fffad8e"
+  },
+  "jab": {
+    "frames": 3,
+    "cell": 384,
+    "cols": 4,
+    "source": "MetaShinryu Jab small/medium/big PNG",
+    "sha256": "609dc49260166e30a29544df62b70477e32d298d409725f0e48cbfb87ff2b3af"
+  }
+}

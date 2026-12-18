@@ -1,0 +1,78 @@
+name: M08.2 representative VFX verification
+on:
+  push:
+    branches: [dev/m082-vfx]
+    paths: ['.github/workflows/m082-verify.yml','game/visual_fx.gd','game/combat.gd','assets/m082/**','tests/m082_pilot.gd','tests/web_m082_pilot.cjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          ref: e8e3058a1256747f4c5ad5e966255093601aa503
+          path: baseline
+      - name: Move baseline outside project
+        run: mv baseline "$RUNNER_TEMP/m082-baseline"
+      - name: Install Godot 4.7.2 and Web template
+        run: |
+          curl --fail --location --retry 2 -o "$RUNNER_TEMP/godot.zip" https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+          python3 tools/install_web_template.py
+      - name: Verify pinned atlas hashes and permissions
+        run: |
+          python3 - <<'PY'
+          import json,hashlib,pathlib
+          root=pathlib.Path('assets/m082')
+          for name,row in json.loads((root/'manifest.json').read_text()).items():
+              assert hashlib.sha256((root/(name+'.webp')).read_bytes()).hexdigest()==row['sha256'],name
+          PY
+      - name: Import, test and export candidate
+        run: |
+          set -o pipefail
+          mkdir -p build/evidence build/web
+          g=Godot_v4.7.2-stable_linux.x86_64
+          "$g" --headless --editor --import --quit 2>&1 | tee build/evidence/import.log
+          ! grep -E '(SCRIPT ERROR|^ERROR:)' build/evidence/import.log
+          for milestone in 01 02 03 04 05 06 07 08 081 082_pilot; do
+             XDG_DATA_HOME="$RUNNER_TEMP/godot-test-$milestone" "$g" --headless --script "tests/m$milestone.gd" 2>&1 | tee "build/evidence/test-$milestone.log"
+             ! grep -E '(SCRIPT ERROR|^ERROR:)' "build/evidence/test-$milestone.log"
+          done
+          "$g" --headless --export-release Web build/web/index.html
+          test -s build/web/index.pck
+          test -s build/web/index.wasm
+      - name: Export baseline in same environment
+        run: |
+          cd "$RUNNER_TEMP/m082-baseline"
+          mkdir -p build/web
+          Godot_v4.7.2-stable_linux.x86_64 --headless --editor --import --quit
+          Godot_v4.7.2-stable_linux.x86_64 --headless --export-release Web build/web/index.html
+      - name: Install Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Render five actual combat casts and compare performance
+        run: |
+          set -o pipefail
+          python3 -m http.server 8774 --directory build/web >build/evidence/candidate-server.log 2>&1 &
+          python3 -m http.server 8775 --directory "$RUNNER_TEMP/m082-baseline/build/web" >build/evidence/baseline-server.log 2>&1 &
+          export POPO_VIS_DIR=build/evidence/visual POPO_WEB_URL=http://127.0.0.1:8774/ POPO_BASELINE_URL=http://127.0.0.1:8775/
+          export POPO_BASELINE_VERSION=0.8.1 POPO_WEB_VERSION=0.8.1 POPO_PERF_LINKED=0
+          node tests/web_m082_pilot.cjs 2>&1 | tee build/evidence/visual.log
+          node tests/web_perf_compare.cjs 2>&1 | tee build/evidence/perf.log
+          du -sb build/web "$RUNNER_TEMP/m082-baseline/build/web" | tee build/evidence/web-size.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m082-verified-pilot
+          path: |
+            build/evidence/
+            build/web/
+            assets/m082/
+            docs/M082_PILOT.md
+          retention-days: 14

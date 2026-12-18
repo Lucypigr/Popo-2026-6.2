@@ -14,6 +14,10 @@ const CASTS := {
 const SEQUENCES := ["impact_fire","impact_ice","poison_cloud","flame_column","magic_ring","earth_shock"]
 const ELEMENT := {&"physical":"scorch_02",&"fire":"impact_fire",&"cold":"impact_ice",&"lightning":"spark_03",&"poison":"poison_cloud"}
 const PROJECTILES := {"soul_ember":"flame_05","corrosion_spear":"trace_05","return_blade":"slash_03","crystal_arrow":"trace_01","storm_orb":"light_02","bone_fan":"trace_03","bone_archer":"trace_01","ash_archer":"flame_05","burn_pillar":"flame_05"}
+# Atlas metadata is fixed by tools/build_m082_pilot.py.
+const PILOT := {"fire_cast":[11,256],"fire_flight":[16,256],"fire_impact":[25,256],"frost_burst":[32,256],"poison_burst":[19,256],"electric_arc":[8,128],"electric_impact":[10,256],"jab":[3,384]}
+const PILOT_CASTS := {"soul_ember":"fire_cast","frost_nova":"frost_burst","vault_thunder":"electric_impact","corrosion_spear":"poison_burst","edge_thrust":"jab"}
+const PILOT_HITS := {"soul_ember":"fire_impact","vault_thunder":"electric_impact","corrosion_spear":"poison_burst"}
 var textures := {}
 var frames := {}
 var materials := {}
@@ -26,27 +30,29 @@ func _init() -> void:
 
 func texture(id: String) -> Texture2D:
 	if not textures.has(id):
-		var path := ROOT+id+".png"
+		var path := "res://assets/m082/"+id+".webp" if PILOT.has(id) else ROOT+id+".png"
 		textures[id] = load(path) if ResourceLoader.exists(path) else load(ROOT+"star_04.png")
 	return textures[id]
 
 func sequence(id: String) -> Array:
-	if not id in SEQUENCES:
+	if not id in SEQUENCES and not PILOT.has(id):
 		return [texture(id)]
 	if not frames.has(id):
 		var sheet := texture(id)
 		var list := []
-		for i in 8:
+		var config: Array = PILOT.get(id,[8,128])
+		var cell: int = config[1]
+		for i in config[0]:
 			var frame := AtlasTexture.new()
 			frame.atlas = sheet
-			frame.region = Rect2((i%4)*128,floori(i/4.0)*128,128,128)
+			frame.region = Rect2((i%4)*cell,floori(i/4.0)*cell,cell,cell)
 			frame.filter_clip = true
 			list.append(frame)
 		frames[id] = list
 	return frames[id]
 
 func cast_texture(id: String, element: StringName) -> String:
-	return CASTS.get(id,ELEMENT.get(element,"star_04"))
+	return PILOT_CASTS.get(id,CASTS.get(id,ELEMENT.get(element,"star_04")))
 
 func projectile_texture(id: String, element: StringName) -> String:
 	return PROJECTILES.get(id,"flame_05" if element==&"fire" else "spark_05" if element==&"lightning" else "trace_05" if element==&"poison" else "trace_01")

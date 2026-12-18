@@ -197,7 +197,8 @@ func cast_internal(id: String, aim: Vector2, manual: bool, context: Context, dep
 		event.offense[&"penetration_poison"] = float(event.offense.get(&"penetration_poison",0.0)) + 0.15
 	publish(&"cast", event)
 	media.play(StringName(id) if media.clips.has(StringName(id)) else &"cast")
-	burst_sprite(hero.pos + direction * 0.75, visual.cast_texture(id,spec.element), spec.color, 1.35, 0.40, 0.85)
+	if id not in ["frost_nova","edge_thrust"]:
+		burst_sprite(hero.pos + direction * 0.75, visual.cast_texture(id,spec.element), spec.color, 1.35, 0.40, 0.85)
 	execute_skill(spec, direction, manual, event, available)
 	if spec.kind != &"deploy" and event.gem.has("split"):
 		for sign_value in [-1,1]:
@@ -594,6 +595,9 @@ func radial(center: Vector2, radius: float, power: float, event: Dictionary, col
 			return
 		gem_shape_fx -= 1
 	var element: StringName = event.get("element",&"physical")
+	if event.get("skill","") == "frost_nova" and not derived:
+		burst_sprite(center,"frost_burst",Color.WHITE,radius*2.0,0.85,0.20,true)
+		return
 	var ring := "twirl_02" if style == &"spin" else "magic_03" if style == &"nova" else "circle_02"
 	if style in [&"burst",&"aftershock",&"disaster"]:
 		ring = "scorch_02" if style == &"burst" else "circle_04"
@@ -691,7 +695,10 @@ func arc(spec: Dictionary, direction: Vector2, event: Dictionary) -> void:
 	if spec.arc < 30.0:
 		sweep = "trace_01"
 	var center := origin+direction*float(spec.reach)*0.51
-	ground_fx(center,0.28,spec.color,0.23,Vector2(maxf(0.7,sin(theta)*spec.reach*2.0),spec.reach*1.1),sweep,atan2(direction.x,direction.y))
+	if event.skill == "edge_thrust":
+		burst_sprite(center,"jab",Color.WHITE,spec.reach*1.1,0.22,0.44,true,atan2(direction.x,direction.y))
+	else:
+		ground_fx(center,0.28,spec.color,0.23,Vector2(maxf(0.7,sin(theta)*spec.reach*2.0),spec.reach*1.1),sweep,atan2(direction.x,direction.y))
 
 func chain(spec: Dictionary, direction: Vector2, manual: bool, event: Dictionary) -> void:
 	var visited := {}
@@ -713,8 +720,12 @@ func chain(spec: Dictionary, direction: Vector2, manual: bool, event: Dictionary
 		visited[target.get_instance_id()] = true
 		last_chain_hits += 1
 		var pivot := (point + target_point) * 0.5 + point.direction_to(target_point).orthogonal() * (0.25 if jump % 2 == 0 else -0.25)
-		beam(point, pivot, 1.02, spec.color, 0.26, 0.16)
-		beam(pivot, target_point, 1.02, spec.color, 0.26, 0.16)
+		if event.skill == "vault_thunder":
+			var offset := target_point-point
+			burst_sprite((point+target_point)*0.5,"electric_arc",Color.WHITE,offset.length(),0.26,1.02,true,atan2(offset.x,offset.y)-PI/2.0,Vector3(1,0.55,1))
+		else:
+			beam(point, pivot, 1.02, spec.color, 0.26, 0.16)
+			beam(pivot, target_point, 1.02, spec.color, 0.26, 0.16)
 		if target.kind == "shield_guard":
 			var impact := event.duplicate()
 			impact["impact_origin"] = point
@@ -785,6 +796,25 @@ func launch(index: int, start: Vector2, direction: Vector2, speed: float, reach:
 		bolt.node.scale=Vector3(1.7,1,1.7)
 	bolt.node.position = Vector3(start.x, 0.82, start.y)
 	bolt.node.rotation = Vector3(0.0,atan2(direction.x,direction.y),0.0)
+	var flyer: Sprite3D = bolt.get("pilot_sprite")
+	if friendly and event.skill == "soul_ember":
+		if flyer == null:
+			flyer = Sprite3D.new()
+			flyer.axis = Vector3.AXIS_Y
+			flyer.shaded = false
+			bolt.node.add_child(flyer)
+			bolt["pilot_sprite"] = flyer
+		bolt["pilot_frames"] = visual.sequence("fire_flight")
+		bolt["pilot_start"] = clock
+		flyer.texture = bolt.pilot_frames[0]
+		flyer.pixel_size = 1.0/float(flyer.texture.get_width())
+		flyer.rotation.y = -PI/2.0
+		flyer.scale = Vector3.ONE*1.4
+		bolt.node.mesh = null
+		bolt.node.scale = Vector3.ONE
+		flyer.show()
+	elif flyer != null:
+		flyer.hide()
 	bolt.node.show()
 
 func tick(delta: float) -> void:
@@ -926,6 +956,10 @@ func tick(delta: float) -> void:
 func animate(delta: float) -> void:
 	gem_hit_fx = 12
 	gem_shape_fx = 3
+	for bolt in bolts:
+		if bolt.space > 0 and bolt.has("pilot_sprite") and bolt.pilot_sprite.visible:
+			var flight: Array = bolt.pilot_frames
+			bolt.pilot_sprite.texture = flight[int((clock-float(bolt.pilot_start))*24.0)%flight.size()]
 	for entry in particles:
 		if entry.life <= 0.0:
 			continue
@@ -939,7 +973,7 @@ func animate(delta: float) -> void:
 				var frame := mini(frames.size()-1,int((1.0-remaining)*frames.size()))
 				if entry.node.texture != frames[frame]:
 					entry.node.texture = frames[frame]
-			entry.node.scale = Vector3.ONE * float(entry.size) * (1.5 - remaining * 0.5)
+			entry.node.scale = entry.get("shape",Vector3.ONE)*float(entry.size)*(1.0 if entry.get("sourced",false) else (1.5-remaining*0.5))
 	for fx in effects:
 		if fx.life <= 0.0:
 			continue
@@ -1027,7 +1061,7 @@ func resolve_damage(target: Actor, packet: Dictionary, event: Dictionary, color:
 	hit_resolved.emit(target, result.amount, impact)
 	if not dot:
 		if allow_gem_fx(event):
-			present_hit(target, result, color)
+			present_hit(target, result, color, event)
 		else:
 			target.flash = 0.105
 	if target.health <= 0.0:
@@ -1091,7 +1125,7 @@ func apply_periodic(target: Actor, id: StringName, kind: StringName, power: floa
 func expire_ailment(target: Actor, id: StringName) -> void:
 	publish(&"ailment_expired", {"target": target, "target_id": target.get_instance_id(), "ailment": id})
 
-func present_hit(target: Actor, result: Dictionary, color: Color) -> void:
+func present_hit(target: Actor, result: Dictionary, color: Color, event: Dictionary = {}) -> void:
 	target.flash = 0.105
 	target.hurt_time = 0.28
 	var cue: StringName = &"block" if result.blocked else &"critical" if result.critical else &"hit"
@@ -1099,6 +1133,8 @@ func present_hit(target: Actor, result: Dictionary, color: Color) -> void:
 		media.play(cue)
 	if result.blocked:
 		element_burst(target.pos, &"cold", Color("#d8e6ff"), 1.05)
+	elif not event.get("dot",false) and Visual.PILOT_HITS.has(event.get("skill","")):
+		burst_sprite(target.pos,Visual.PILOT_HITS[event.skill],Color.WHITE,2.2*float(target.spec.size),0.55,0.87)
 	else:
 		burst_sprite(target.pos,"scorch_02" if result.critical else "star_04",color,(1.28 if result.critical else 0.86)*float(target.spec.size),0.22,0.99)
 	if high_quality or target == hero:
@@ -1111,7 +1147,7 @@ func present_hit(target: Actor, result: Dictionary, color: Color) -> void:
 		number.node.position = Vector3(target.pos.x, 1.65 * float(target.spec.size), target.pos.y)
 		number.node.show()
 
-func burst_sprite(at: Vector2, id: String, color: Color, size: float, life: float, height: float) -> void:
+func burst_sprite(at: Vector2, id: String, color: Color, size: float, life: float, height: float, ground: bool = false, angle: float = 0.0, shape: Vector3 = Vector3.ONE) -> void:
 	var limit := PARTICLE_LIMIT if high_quality else 8
 	particle_index %= limit
 	var entry := particles[particle_index]
@@ -1122,8 +1158,14 @@ func burst_sprite(at: Vector2, id: String, color: Color, size: float, life: floa
 	sprite.texture = frames[0]
 	sprite.pixel_size = 1.0/float(sprite.texture.get_width())
 	sprite.position = Vector3(at.x,height,at.y)
-	sprite.modulate = Color(Color.WHITE.lerp(color,0.38) if frames.size()>1 else color,0.93)
-	sprite.scale = Vector3.ONE*size
+	var sourced: bool = Visual.PILOT.has(id)
+	sprite.axis = Vector3.AXIS_Y if ground else Vector3.AXIS_Z
+	sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED if ground else BaseMaterial3D.BILLBOARD_ENABLED
+	sprite.rotation = Vector3(0,angle,0)
+	sprite.modulate = Color(Color.WHITE if sourced else Color.WHITE.lerp(color,0.38) if frames.size()>1 else color,0.93)
+	sprite.scale = shape*size
+	entry["shape"] = shape
+	entry["sourced"] = sourced
 	entry.life = life
 	entry.total = life
 	entry.size = size

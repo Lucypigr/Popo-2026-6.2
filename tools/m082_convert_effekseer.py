@@ -36,7 +36,9 @@ for pack,folder,digest,names in packs:
         source=out/folder/(name+".efkproj");target=source.with_suffix(".efkefc")
         proc=subprocess.run(["xvfb-run","-a",str(editor),"-cui","-in",str(source),"-o",str(target)],cwd=editor.parent,timeout=45,capture_output=True,text=True)
         if proc.returncode!=0 or not target.exists() or target.stat().st_size<32:
-            print("CONVERT FAILED",source.name,proc.returncode,proc.stdout[-500:],proc.stderr[-500:],flush=True)
+            print("CONVERT FAILED",source.name,proc.returncode,proc.stdout,proc.stderr,flush=True)
+            if proc.returncode==134:
+                raise RuntimeError("Editor process aborted; stop batch and inspect first full diagnostic")
             continue
         records.append({"source":str(source.relative_to(out)),"target":str(target.relative_to(out)),"sha256":hashlib.sha256(target.read_bytes()).hexdigest(),"license":"CC0","source_url":url,"source_sha256":digest})
         print("CONVERTED",target.name,target.stat().st_size,flush=True)
